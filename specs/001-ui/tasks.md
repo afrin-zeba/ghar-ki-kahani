@@ -10,4 +10,4 @@
 - [x] T8. Record and chat (A10, A11)
 - [x] T9. Full pass (A12 to A15)
 - [x] **Review: owner approved the UI** (26 Dec 2026)
-- [ ] T10. Timeline, search, book
+- T10. Timeline, search, book: moved to features 007 and 008

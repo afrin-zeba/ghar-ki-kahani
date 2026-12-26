@@ -36,7 +36,7 @@ Every screen, clickable, using a fictional family. No accounts, saving, uploads 
 | Welcome, sign-up, create family, invite | `/`, `/start` | Step by step |
 | Join | `/join/sample` | Pick which person you are |
 
-The owner approved this look on 26 Dec 2026. Timeline, search and the year-end book are the screens left; they need their own criteria here before building.
+The owner approved and froze this UI on 26 Dec 2026. Timeline and search are built with feature 007 and the book with 008, in the same look.
 
 ## Acceptance criteria
 

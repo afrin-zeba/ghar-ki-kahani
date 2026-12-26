@@ -2,14 +2,14 @@
 
 | # | Feature | Status |
 |---|---|---|
-| 001 | [UI on sample data](001-ui/spec.md) | Look approved 26 Dec 2026; timeline, search and book screens left |
-| 002 | Prove Sarvam on real voices | Not specced |
-| 003 | Family, sign-in, invites, editing the tree | Not specced |
+| 001 | [UI on sample data](001-ui/spec.md) | Approved and frozen 26 Dec 2026. Phone checks left for 004 |
+| 002 | [Prove Sarvam on real voices](002-sarvam-proof/spec.md) | Built. Works on computer-voice samples. Waiting for real recordings |
+| 003 | Families and sign-in | Not specced |
 | 004 | Recording to story | Not specced |
 | 005 | Weekly question | Not specced |
-| 006 | Timeline, search, "Start here" | Not specced |
-| 007 | Year-end book | Not specced |
-| 008 | Family chat | Not specced |
+| 006 | Family chat | Not specced |
+| 007 | Timeline and search | Not specced |
+| 008 | Year-end book | Not specced |
 
 Shared context: [product.md](product.md), [architecture.md](architecture.md)
 
