@@ -1,0 +1,45 @@
+:root {
+  --bg: #1a100c;
+  --panel: #271913;
+  --cream: #f3e7d1;
+  --muted: #c4ae92;
+  --rule: rgb(243 231 209 / 0.2);
+  --amber: #e9a94b;
+  --paper: #f0e4cc;
+  --paper-ink: #35241b;
+  --script: var(--font-allura), cursive;
+  --read: var(--font-tiro), serif;
+  --ease: cubic-bezier(0.22, 0.7, 0.18, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; overflow-x: clip; color: var(--cream); background: var(--bg); font: 400 1.0625rem/1.55 var(--font-mukta), sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; font-family: var(--script); font-weight: 400; line-height: 1.1; text-wrap: balance; }
+p { margin: 0; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 4px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 6px 22px; font-weight: 600; text-decoration: none; color: #22140c; background: var(--amber); border: 1px solid transparent; border-radius: 99px; transition: background 0.25s, translate 0.25s var(--ease); }
+.btn:hover { background: #f4bd68; translate: 0 -1px; }
+.btn:disabled { color: var(--muted); background: #3a2a21; cursor: not-allowed; translate: none; }
+.btn.quiet { color: var(--cream); background: transparent; border-color: var(--rule); }
+.btn.quiet:hover { background: rgb(243 231 209 / 0.09); }
+
+.field { display: grid; gap: 6px; font-weight: 600; }
+.field input, .field select { width: 100%; min-height: 50px; padding: 8px 14px; font-weight: 400; font-size: 1.125rem; background: rgb(0 0 0 / 0.25); border: 1px solid var(--rule); border-radius: 10px; }
+.field input:focus-visible, .field select:focus-visible { outline-offset: 0; border-radius: 10px; }
+
+.page { max-width: 1040px; min-height: 100dvh; margin: 0 auto; padding: 28px clamp(18px, 4vw, 40px) 130px; }
+.page > header { margin-bottom: 32px; }
+.page h1 { font-size: clamp(2.8rem, 8vw, 4.6rem); }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

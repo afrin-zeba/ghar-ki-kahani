@@ -1,0 +1,8 @@
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 16px 8px; }
+.people label { position: relative; display: grid; justify-items: center; gap: 7px; cursor: pointer; }
+.people input { position: absolute; opacity: 0; }
+.people svg { transition: scale 0.45s var(--ease), box-shadow 0.35s; }
+.people label:hover svg { scale: 1.05; }
+.people input:checked + svg { scale: 1.08; box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--amber); }
+.people input:focus-visible + svg { outline: 2px solid var(--cream); outline-offset: 8px; }
+.people input:checked ~ :last-child { color: var(--amber); font-weight: 600; }

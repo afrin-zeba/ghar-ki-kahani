@@ -1,0 +1,6 @@
+.wall { min-height: 100dvh; padding-bottom: 110px; background: radial-gradient(80% 700px at 50% 10%, #46301f, transparent), var(--bg); }
+.header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; max-width: 1240px; margin: 0 auto; padding: 24px clamp(18px, 3vw, 40px) 44px; }
+.header h1 { font-size: clamp(2.8rem, 7vw, 4.4rem); }
+.empty { max-width: 520px; margin: 0 auto; padding: 10vh 24px; text-align: center; }
+.empty h1 { margin-bottom: 14px; font-size: 3rem; }
+.empty a { margin-top: 26px; }

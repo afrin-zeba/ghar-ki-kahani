@@ -1,0 +1,25 @@
+.page { position: relative; min-height: 100dvh; overflow: clip; }
+.backdrop { position: absolute; inset: -60px -60px auto; height: 640px; background-size: cover; background-position: center; filter: blur(60px); opacity: 0.3; mask-image: linear-gradient(#000 20%, transparent); }
+.inner { position: relative; display: grid; gap: 38px; max-width: 720px; margin: 0 auto; padding: 34px clamp(18px, 4vw, 40px) 140px; }
+.inner h1 { margin-bottom: 14px; font-size: clamp(3rem, 8vw, 5rem); line-height: 0.98; }
+.asked { font-family: var(--read); font-size: 1.3rem; line-height: 1.45; }
+.setup legend { margin-bottom: 18px; font-weight: 600; }
+.agree { display: flex; align-items: center; gap: 14px; min-height: 48px; margin-top: 26px; cursor: pointer; }
+.agree input { flex: none; width: 26px; height: 26px; accent-color: var(--amber); }
+.booth { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.orb { --level: 0; position: relative; display: grid; place-items: center; width: 124px; height: 124px; margin: 26px; background: radial-gradient(circle at 36% 28%, #f7cb84, #d58d2f 70%); border: 0; border-radius: 50%; box-shadow: 0 0 0 calc(10px + var(--level) * 26px) rgb(233 169 75 / 0.2), 0 0 0 calc(20px + var(--level) * 58px) rgb(233 169 75 / 0.09), 0 24px 44px -14px #000; transition: background 0.4s, opacity 0.4s; }
+.orb i { width: 34px; height: 34px; background: #2b170c; border-radius: 50%; transition: border-radius 0.4s var(--ease); }
+.orb[data-live] { background: radial-gradient(circle at 36% 28%, #e8705c, #a92f2a 70%); }
+.orb[data-live] i { background: #fbeee0; border-radius: 7px; }
+.orb:focus-visible { border-radius: 50%; }
+.orb:disabled { opacity: 0.35; cursor: not-allowed; }
+.time { font-family: var(--read); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.problem { max-width: 46ch; padding: 14px 18px; text-align: left; background: rgb(160 50 40 / 0.28); border: 1px solid rgb(232 130 110 / 0.5); border-radius: 12px; }
+.file { position: relative; display: grid; place-items: center; min-height: 48px; padding: 0 12px; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--rule); cursor: pointer; }
+.file[data-off] { color: var(--muted); cursor: not-allowed; }
+.file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
+.file:focus-within { outline: 2px solid var(--amber); border-radius: 8px; }
+.result { display: grid; gap: 20px; }
+.result h2 { font-size: 2.8rem; }
+.result audio { width: 100%; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }

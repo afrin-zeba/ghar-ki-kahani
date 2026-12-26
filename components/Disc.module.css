@@ -1,0 +1,5 @@
+.disc { display: block; flex: none; height: auto; border-radius: 50%; }
+.disc[data-small] { box-shadow: 0 0 0 1.5px rgb(243 231 209 / 0.6), 0 6px 14px -4px #000; }
+.label { transform-origin: 60px 60px; }
+:is(a, label):is(:hover, :focus-visible) .label, input:checked + .disc .label { animation: spin 3.6s linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }

@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Disc } from "@/components/Disc";
+import { StoryRow } from "@/components/StoryRow";
+import { families } from "@/lib/fixtures";
+import styles from "./page.module.css";
+
+export default async function PersonPage({ params }: { params: Promise<{ familyId: string; personId: string }> }) {
+  const { familyId, personId } = await params;
+  const family = families[familyId];
+  const person = family?.people.find((p) => p.id === personId);
+  if (!person) notFound();
+  const stories = family.stories.filter((s) => s.speakerId === person.id);
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.inner}>
+        <Link href={`/f/${family.id}/tree`} className={styles.back}>← The family</Link>
+        <header className={styles.header}>
+          <div className={styles.card}><div className={styles.sleeve} style={{ background: `color-mix(in oklab, ${person.label[0]} 42%, #dccba6)` }}><Disc person={person} /></div></div>
+          <div>
+            <h1>{person.familyName}</h1>
+            <p>{person.name}</p>
+            {person.birthYear && <p className="muted">{person.deathYear ? `${person.birthYear} to ${person.deathYear}` : `Born ${person.birthYear}`}</p>}
+          </div>
+        </header>
+        {stories.length ? (
+          <ul className={styles.stories}>{stories.map((s) => <StoryRow key={s.id} family={family} story={s} onPersonPage />)}</ul>
+        ) : (
+          <div className={styles.none}>
+            <p>No stories from {person.familyName} yet.</p>
+            {!person.deathYear && <Link className="btn" href={`/f/${family.id}/record?who=${person.id}`}>Record with {person.familyName}</Link>}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

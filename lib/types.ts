@@ -1,0 +1,70 @@
+// Mirrors the data model in specs/architecture.md. Later screens add their own types.
+export type Person = {
+  id: string;
+  name: string;
+  familyName: string; // what the family calls them, e.g. "Dadi"
+  birthYear?: number;
+  deathYear?: number;
+  label: [top: string, bottom: string]; // colours of their record; keep the bottom light, text sits on it
+};
+
+export type Relationship = {
+  from: string;
+  to: string;
+  kind: "parent_of" | "partner_of";
+};
+
+export type Segment = { start: number; end: number; text: string; textEn: string };
+
+export type FamilyEvent = {
+  title: string;
+  year?: number; // missing when nobody said when
+  dateText: string;
+  place: string;
+  segment: number; // the paragraph this came from
+};
+
+export type Story = {
+  id: string;
+  questionId: string;
+  speakerId: string;
+  title: string;
+  summary: string;
+  status: "ready" | "processing" | "failed";
+  language: string;
+  audio: string;
+  durationSeconds: number;
+  segments: Segment[];
+  events: FamilyEvent[];
+  isNew?: boolean;
+};
+
+export type Question = {
+  id: string;
+  title: string; // cursive heading
+  text: string; // as asked, in the family's language
+  textEn: string;
+  print: string; // illustration hung on the line
+  week: string;
+};
+
+export type Message = {
+  id: string;
+  fromId: string;
+  time: string;
+  text?: string;
+  audio?: string;
+  storyId?: string;
+  notice?: boolean; // something happened, rather than someone spoke
+};
+
+export type Family = {
+  id: string;
+  name: string;
+  meId?: string;
+  people: Person[];
+  relationships: Relationship[];
+  stories: Story[];
+  questions: Question[]; // newest first
+  messages: Message[];
+};

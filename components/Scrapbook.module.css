@@ -1,0 +1,63 @@
+.stage {
+  --w: min(42vw, 500px, calc((100dvh - 190px) * 0.75));
+  --h: calc(var(--w) * 1.33);
+  --turn: 1.25s cubic-bezier(0.5, 0.05, 0.16, 1);
+  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .34 -.09'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E");
+  height: 100%; display: grid; grid-template-columns: 100%; align-content: center; justify-items: center; gap: 26px; touch-action: pan-y; user-select: none;
+}
+.table { perspective: 2600px; perspective-origin: 50% 30%; animation: land 1.15s var(--ease) both; }
+@keyframes land { from { opacity: 0; transform: translateY(46vh) scale(0.8) rotate(5deg); } }
+.book { position: relative; width: calc(var(--w) * 2); height: var(--h); transform-style: preserve-3d; transition: transform var(--turn); transform: rotateX(7deg); }
+.book[data-at="front"] { transform: rotateX(16deg) translateX(-25%); }
+.book[data-at="back"] { transform: rotateX(16deg) translateX(25%); }
+.book::after { content: ""; position: absolute; inset: auto 1% -26px; height: 60px; background: radial-gradient(closest-side, rgb(0 0 0 / 0.75), transparent); transform: translateZ(-16px); filter: blur(8px); transition: inset var(--turn); }
+.book[data-at="front"]::after { inset: auto 0 -26px 50%; }
+.book[data-at="back"]::after { inset: auto 50% -26px 0; }
+
+.leaf { position: absolute; top: 0; left: 50%; width: 50%; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; transition: transform var(--turn); will-change: transform; }
+/* The boards show as a thin edge around the pages. */
+.leaf:first-child, .leaf:last-child { background: linear-gradient(90deg, #35100f, #64262a 8%, #54191d); border-radius: 3px 9px 9px 3px; }
+.face { position: absolute; inset: 0; container-type: inline-size; overflow: hidden; padding: 9% 9% 8% 11%; color: var(--paper-ink); background: var(--fibre), var(--paper); backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: translateZ(0.7px); }
+.back { padding: 9% 11% 8% 9%; transform: rotateY(180deg) translateZ(0.7px); }
+.front:not(.cover) { inset: 1.2% 1.4% 1.2% 0; border-radius: 1px 5px 5px 1px; box-shadow: 1px 0 0 #d8c8a8, 2px 0 0 #efe3cb, 3px 0 0 #cfbe9c, 4px 0 0 #e9dcc2; }
+.back:not(.cover) { inset: 1.2% 1.4% 1.2% 0; border-radius: 5px 1px 1px 5px; box-shadow: -1px 0 0 #d8c8a8, -2px 0 0 #efe3cb, -3px 0 0 #cfbe9c, -4px 0 0 #e9dcc2; }
+/* Gutter shadow, then a shade that sweeps across as the page lifts. */
+.face::before, .face::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.front::before { background: linear-gradient(90deg, rgb(50 28 12 / 0.55), rgb(50 28 12 / 0.16) 5%, transparent 15%, rgb(255 255 255 / 0.14) 24%, transparent 42%); }
+.back::before { background: linear-gradient(-90deg, rgb(50 28 12 / 0.55), rgb(50 28 12 / 0.16) 5%, transparent 15%, rgb(255 255 255 / 0.14) 24%, transparent 42%); }
+.face::after { background: #22120a; opacity: 0; transition: opacity var(--turn); }
+.leaf[data-turned] > .front::after { opacity: 0.6; }
+.leaf:not([data-turned]) > .back::after { opacity: 0.6; }
+
+.cover { color: #e4c078; background: var(--fibre), radial-gradient(120% 90% at 35% 20%, #7a2f33, #481719 80%); border-radius: 3px 9px 9px 3px; box-shadow: inset 0 0 0 1px rgb(255 220 170 / 0.12), inset 0 0 50px rgb(0 0 0 / 0.45); }
+.cover.back { border-radius: 9px 3px 3px 9px; }
+.cover.front::before { background: linear-gradient(90deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.1) 6%, rgb(0 0 0 / 0.5) 8.5%, rgb(255 220 180 / 0.16) 10%, transparent 14%); }
+.coverIn { height: 100%; display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; gap: 4cqw; padding-left: 5%; text-align: center; }
+.plate { font-family: var(--script); font-size: 19cqw; line-height: 1; background: linear-gradient(100deg, #b98a3f, #f7dfa3 35%, #c5964a 60%, #f2d694); background-clip: text; -webkit-background-clip: text; color: transparent; }
+.plate span { display: block; padding: 0.12em 0.16em; }
+.coverBy { font-family: var(--read); font-style: italic; font-size: max(1rem, 4.4cqw); }
+
+
+.centre { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5.5cqw; text-align: center; font-family: var(--read); font-size: max(1.0625rem, 4.1cqw); }
+.centre h2 { font-size: 14cqw; line-height: 1; }
+.lead { max-width: 24ch; font-style: italic; font-size: max(1.125rem, 4.8cqw); line-height: 1.45; }
+.ticket { display: grid; padding: 2.6cqw 6cqw; font-family: var(--read); line-height: 1.35; background: #dfb878; clip-path: polygon(0 0, 100% 0, 100% 32%, 97.5% 50%, 100% 68%, 100% 100%, 0 100%, 0 68%, 2.5% 50%, 0 32%); rotate: 1.6deg; }
+.ticket b { font-weight: 400; font-size: 1.15em; }
+.prose { height: 100%; display: flex; flex-direction: column; justify-content: center; font-family: var(--read); font-size: clamp(1.125rem, 5.7cqw, 1.8rem); line-height: 1.55; text-wrap: pretty; }
+.first::first-letter { float: left; padding: 0.04em 0.1em 0 0; font-size: 3.5em; line-height: 0.78; color: #8c3034; }
+.sign { font-family: var(--script); font-size: 15cqw; line-height: 0.9; }
+.listen { display: inline-grid; place-items: center; min-height: 48px; padding: 6px 22px; color: #f7ead0; text-decoration: none; background: #7a2f33; border-radius: 99px; }
+.listen:hover { background: #8f3b3f; }
+.face :focus-visible { outline-color: #7a2f33; }
+
+.turns { display: flex; align-items: center; gap: 14px; }
+.turns span { min-width: 118px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.turns button { width: 48px; height: 48px; font-size: 1.25rem; background: none; border: 1px solid var(--rule); border-radius: 50%; transition: background 0.2s; }
+.turns button:hover:not(:disabled) { background: rgb(243 231 209 / 0.1); }
+.turns button:disabled { opacity: 0.3; cursor: default; }
+
+@media (max-width: 819px) {
+  .stage { --w: min(calc(100vw - 34px), 480px); --h: min(calc(100dvh - 190px), calc(var(--w) * 1.62)); }
+  .book[data-side="right"] { transform: rotateX(4deg) translateX(-25%); }
+  .book[data-side="left"] { transform: rotateX(4deg) translateX(25%); }
+}

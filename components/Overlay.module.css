@@ -1,0 +1,5 @@
+.room { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: clip; color: var(--cream); background: radial-gradient(90% 90% at 50% 38%, #3d281d, #120a07 82%); border: 0; animation: enter 0.5s ease both; }
+.room::backdrop { background: #120a07; }
+@keyframes enter { from { opacity: 0; } }
+.close { position: absolute; z-index: 5; top: 16px; right: clamp(14px, 3vw, 34px); min-height: 44px; padding: 0 18px; background: rgb(20 12 9 / 0.55); border: 1px solid var(--rule); border-radius: 99px; }
+.close:hover { background: rgb(243 231 209 / 0.12); }

@@ -1,0 +1,24 @@
+.layout { height: 100%; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); }
+.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; animation: warm 1.3s ease both; mask-image: linear-gradient(90deg, #000 86%, transparent); }
+.stage canvas { position: absolute; inset: 0; display: block; }
+@keyframes warm { from { opacity: 0; } }
+.words { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 76px clamp(18px, 3vw, 44px) 36px 8px; }
+.words h2 { margin: 2px 0 20px; font-size: clamp(2.4rem, 4vw, 3.6rem); line-height: 1; }
+.lines { position: relative; flex: 0 1 auto; max-height: 50dvh; margin: 0 0 22px; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: none; }
+.lines button { display: block; width: 100%; min-height: 48px; padding: 11px 0; text-align: left; font-family: var(--read); font-size: clamp(1.25rem, 1.75vw, 1.6rem); line-height: 1.5; color: var(--cream); background: none; border: 0; opacity: 0.5; transition: opacity 0.5s; }
+.lines li[data-on] button, .lines button:hover { opacity: 1; }
+.lines button:focus-visible { outline-offset: -2px; }
+.lines small { display: block; margin-top: 4px; font-size: 1.0625rem; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.controls .btn { padding-inline: 18px; }
+.bar { height: 2px; margin-top: 22px; background: var(--rule); }
+.bar i { display: block; height: 100%; background: var(--amber); transform-origin: 0 50%; transition: scale 0.3s linear; }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .stage { mask-image: linear-gradient(#000 88%, transparent); }
+  .words { justify-content: flex-start; padding: 0 18px 18px; }
+  .words h2 { margin-bottom: 6px; font-size: 2.2rem; }
+  .lines { flex: 1 1 0; max-height: none; margin-bottom: 12px; }
+  .controls .btn { min-height: 44px; padding-inline: 14px; }
+  .bar { margin-top: 12px; }
+}
