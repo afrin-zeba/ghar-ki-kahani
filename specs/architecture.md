@@ -8,7 +8,7 @@ Agreed direction, plan approved 26 Dec 2026. The UI is built and frozen: existin
 |---|---|---|
 | Website and server | Next.js (App Router, TypeScript) on Netlify, free plan | One codebase, no separate backend |
 | Database, sign-in, audio files | Supabase, Mumbai region, free plan | Postgres, auth, private storage and vector search in one place |
-| Background work | `after()` from Next.js, resumed when someone opens the app | No scheduled jobs and no queue service |
+| Background work | An open page asks for the next step; resumed when someone opens the app | No scheduled jobs and no queue service |
 | Styling and animation | CSS Modules and CSS animation; Three.js for the photo line and record player | Real light, bending paper and shadows need 3D. Loaded only on those screens. |
 | AI | Sarvam only | See below |
 
@@ -32,18 +32,18 @@ Dependencies: `next`, `react`, `react-dom`, `three`, `@supabase/supabase-js`, `@
 
 1. The member taps record, picks who is speaking, and confirms that everyone recorded has agreed.
 2. The browser uploads audio straight to private storage through a signed URL. Audio is too large to pass through a Netlify request.
-3. `advance(storyId)` moves the story one step at a time:
+3. `advance(familyId)` moves the next story one step at a time:
 
 ```
-uploading -> uploaded -> transcribing -> transcribed -> ready
-                 (any step, after 3 failed attempts) -> failed, with Retry
+uploading -> uploaded -> transcribing -> translating -> ready
+                 (3 failed tries at one step) -> failed, with Try again
 ```
 
-- **uploaded:** start the Saaras batch job and save its job ID.
+- **uploaded:** check the daily limits, then save a Saaras job ID and start the job.
 - **transcribing:** check the job. When done, save the original text, speakers, times and detected language.
-- **transcribed:** 105B translates each paragraph to English, then returns title, summary, events, places and people as JSON. Embed each paragraph and mark the story ready.
+- **translating:** 105B translates a group of paragraphs at a time, then returns title, summary and events as JSON. Search vectors are added in 007.
 
-The server carries on after the upload replies, using `after()`. Netlify stops ordinary requests after a short time, so each step is kept short, and an open story page asks for the next step every few seconds. If everyone leaves, the next member to open the app resumes from the last saved step. Each step claims the row first, so two people cannot pay for the same step twice. The transcript is saved before the LLM runs, so an LLM failure never pays for transcription again.
+Netlify stops ordinary requests after 30 seconds, so each step is kept short, and any open page of the family asks for the next one. If everyone leaves, the next member to open the app resumes from the last saved step. Each step claims the row for 60 seconds first, so two people cannot pay for the same step twice. The transcript is saved before the LLM runs, so an LLM failure never pays for transcription again.
 
 **Accuracy rules**
 - Every event must cite a transcript paragraph. Code drops any event citing one that does not exist.
@@ -53,15 +53,15 @@ The server carries on after the upload replies, using `after()`. Netlify stops o
 
 ## Data model
 
-`supabase/setup.sql` holds the first group; later features add theirs:
+`supabase/setup.sql` holds the first group and `supabase/stories.sql` the stories:
 
 - `families` (name, language), `members` (user, family, linked person), `invites` (token, expiry)
 - `people`: tree cards, separate from accounts, so babies, elders and late grandparents can exist without logging in
 - `relationships`: `parent_of` or `partner_of`
 - `questions` (family, week, question id from the fixed list), unique per family and week. The text lives in the code.
-- `stories` (question, recorder, audio, consent time, language, title, summary, status, attempts, claimed at)
-- `segments` (speaker label, start, end, original text, English text, embedding)
-- `story_speakers`, `story_people`, `events` (title, year, date as spoken, place, segment)
+- `stories` (question, teller, recorder, consent time, language, title, summary, status, tries, claimed at)
+- `segments` (voice label, person, start, end, original text, English text)
+- `events` (title, date as spoken, place, segment), `usage` (seconds sent to Sarvam per family per day)
 
 **Access:** every table carries `family_id`, and row-level security lets members read only their own family. Foreign keys include `family_id`, so rows cannot point across families. The same rules cover writes and the audio folder, so the website never holds the all-powerful Supabase key. Creating a family and accepting an invite run as small database functions, because the person is not a member yet. Audio is private and served with signed URLs that expire.
 

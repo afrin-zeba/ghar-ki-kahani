@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getFamily } from "@/lib/family";
+import { moreQuestions } from "@/lib/questions";
 import { linksFor, RELATIONS, type Relation } from "@/lib/relations";
 import { getUser, signInWorks, supabase } from "@/lib/supabase";
 
@@ -17,6 +18,13 @@ const REFUSED: Record<string, string> = {
   not_allowed: "This account cannot do that.",
   full: "A family can have up to 100 people.",
   expired: "This invite has expired. Ask your family for a new link.",
+  many_today: "Your family has added 20 recordings today, which is the most for one day. Save this one to your device and add it tomorrow.",
+  family_full: "Your family’s space for recordings is full. Delete a story you no longer need, or save this one to your device.",
+  app_full: "There is no room for new recordings right now. Save this one to your device and try again another day.",
+  not_yours: "Only the person who recorded or told this story can delete it.",
+  not_ready: "This story is still being written down. Try again when it is ready.",
+  no_more_tries: "This recording cannot be written down. You can still listen to it.",
+  audio_left: "The recording could not be deleted, so nothing was removed. Try again in a minute.",
   taken: "Someone has already joined as that person. Choose another, or ask your family.",
 };
 const refusal = (e: { message: string }): Result => {
@@ -88,6 +96,7 @@ export async function editPerson(familyId: string, id: string, person: { name: s
 export async function removePerson(familyId: string, id: string): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
   const { error } = await (await supabase()).from("people").delete().eq("family_id", familyId).eq("id", id);
+  if (error?.message.includes("story_teller")) return { error: "They have a story here. Delete it, or correct whose story it is, before removing them." };
   if (error?.code === "23503") return { error: "They have joined the family, so they cannot be removed." };
   if (error) return refusal(error);
   revalidatePath("/", "layout");
@@ -104,4 +113,45 @@ export async function joinFamily(token: string, person: string): Promise<Result>
   if (!(await getUser())) return SIGN_IN;
   const { data, error } = await (await supabase()).rpc("accept_invite", { link: token, person });
   return error ? refusal(error) : { go: `/f/${data}` };
+}
+
+/** Makes room for a recording and gives the browser an address to send it to. */
+export async function startStory(familyId: string, story: { question: string; teller: string; seconds: number; bytes: number }): Promise<Result & { url?: string }> {
+  if (!(await getUser())) return SIGN_IN;
+  const family = await getFamily(familyId);
+  if (![...family.questions, ...moreQuestions].some((q) => q.id === story.question) || !family.people.some((p) => p.id === story.teller)) return { error: "Choose who is speaking." };
+  const db = await supabase();
+  const { data, error } = await db.rpc("start_story", { family: familyId, question: story.question, teller: story.teller, length: Math.round(story.seconds), size: story.bytes });
+  if (error) return refusal(error);
+  const place = await db.storage.from("stories").createSignedUploadUrl(`${familyId}/${data}`);
+  return place.error ? refusal(place.error) : { url: place.data.signedUrl };
+}
+
+export async function retryStory(id: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const { error } = await (await supabase()).rpc("retry_story", { story: id });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function correctStory(familyId: string, id: string, to: { title: string; summary: string; teller: string; paragraphs: { n: number; text: string; text_en: string }[]; voices: Record<string, string | null> }): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  if (!text(to.title, 200) || to.paragraphs.some((p) => !text(p.text, 30000) || !text(p.text_en, 60000))) return { error: "The title and every part need some words." };
+  const { error } = await (await supabase()).rpc("correct_story", { story: id, new_title: text(to.title, 200), new_summary: text(to.summary, 2000), teller: to.teller, paragraphs: to.paragraphs, voices: to.voices });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function deleteStory(familyId: string, id: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const db = await supabase();
+  // Audio first. If the database refuses, or this fails, delete_story keeps the story so it can be tried again.
+  const { error: kept } = await db.storage.from("stories").remove([`${familyId}/${id}`]);
+  if (kept) return refusal(kept);
+  const { error } = await db.rpc("delete_story", { story: id });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
 }

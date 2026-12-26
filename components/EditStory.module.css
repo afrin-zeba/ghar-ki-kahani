@@ -1,0 +1,9 @@
+.edit { grid-column: 1 / -1; }
+.edit summary { display: inline-grid; align-items: center; min-height: 44px; list-style: none; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--rule); cursor: pointer; }
+.edit summary::-webkit-details-marker { display: none; }
+.edit form { display: grid; gap: 16px; max-width: 760px; margin: 12px 0 8px; }
+.edit fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.edit legend { margin-bottom: 8px; color: var(--muted); }
+.edit textarea { field-sizing: content; min-height: 96px; padding-block: 12px; line-height: 1.5; resize: vertical; }
+.edit [role="alert"] { color: #ffc9a3; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; }

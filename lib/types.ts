@@ -14,7 +14,15 @@ export type Relationship = {
   kind: "parent_of" | "partner_of";
 };
 
-export type Segment = { start: number; end: number; text: string; textEn: string };
+export type Segment = {
+  start: number;
+  end: number;
+  text: string;
+  textEn: string;
+  by?: string; // who spoke, only when a story has more than one voice
+  voice?: string; // Sarvam's label for the speaker
+  personId?: string;
+};
 
 export type FamilyEvent = {
   title: string;
@@ -30,13 +38,15 @@ export type Story = {
   speakerId: string;
   title: string;
   summary: string;
-  status: "ready" | "processing" | "failed";
+  status: "ready" | "processing" | "waiting" | "silent" | "failed"; // waiting: until tomorrow, a daily limit was reached
   language: string;
+  lang?: string; // for screen readers, such as "ta"
   audio: string;
   durationSeconds: number;
   segments: Segment[];
   events: FamilyEvent[];
   isNew?: boolean;
+  mine?: boolean; // the viewer recorded or told it, so may delete it
 };
 
 export type Question = {
@@ -62,6 +72,7 @@ export type Family = {
   id: string;
   name: string;
   meId?: string;
+  working?: string; // the recordings still being written down
   joined?: string[]; // people with an account. Missing on the sample family, which cannot be changed
   people: Person[];
   relationships: Relationship[];

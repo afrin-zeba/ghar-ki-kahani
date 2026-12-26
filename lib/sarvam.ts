@@ -2,42 +2,53 @@
 export type Spoken = { speaker: string; start: number; end: number; text: string };
 export type Found = { title: string; dateText: string; place: string; paragraph: number };
 
+/** Netlify ends a request after 30 seconds, and the website's steps are tried again anyway. A script can wait out a busy Sarvam. */
+export const pace = { patient: false };
+
 const api = async (path: string, body?: unknown) => {
   for (let attempt = 1; ; attempt++) {
     const r = await fetch(`https://api.sarvam.ai${path}`, {
       method: body === undefined ? "GET" : "POST",
       headers: { "api-subscription-key": process.env.SARVAM_API_KEY!, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(50_000),
+      signal: AbortSignal.timeout(pace.patient ? 50_000 : 24_000),
     });
     if (r.ok) return r.json();
     const reason = `Sarvam ${path} replied ${r.status}: ${(await r.text()).slice(0, 300)}`;
-    if (attempt === 3 || (r.status !== 429 && r.status < 500)) throw new Error(reason);
+    if (!pace.patient || attempt === 3 || (r.status !== 429 && r.status < 500)) throw new Error(reason);
     await new Promise((done) => setTimeout(done, attempt * 15_000)); // batch calls are limited per minute
   }
 };
 
 const JOB = "/speech-to-text/job/v1";
 
-/** Hands the audio over and returns a job id to save. Transcribing is paid for once per job. */
-export async function startTranscription(audio: Blob, name: string, names: string[] = []): Promise<string> {
+/** Returns a job id. Save it before starting the job: transcribing is paid for once per job. */
+export async function createTranscription(names: string[] = []): Promise<string> {
   const { job_id } = await api(JOB, {
     job_parameters: { model: "saaras:v4", mode: "transcribe", language_code: "unknown", with_diarization: true, timestamp_granularity: "word", ...(names.length && { keyterms: names.slice(0, 50) }) },
   });
+  return job_id;
+}
+
+/** Hands the audio over and starts the job. */
+export async function startTranscription(job_id: string, audio: Blob, name: string): Promise<void> {
   const { upload_urls } = await api(`${JOB}/upload-files`, { job_id, files: [name] });
   const put = await fetch(upload_urls[name].file_url, { method: "PUT", body: audio, headers: { "x-ms-blob-type": "BlockBlob", "Content-Type": audio.type } });
   if (!put.ok) throw new Error(`Sarvam upload replied ${put.status}`);
   await api(`${JOB}/${job_id}/start`, {});
-  return job_id;
 }
 
-/** The transcript, or null while Sarvam is still working. */
-export async function readTranscription(job_id: string): Promise<{ language: string; spoken: Spoken[] } | null> {
+/** This recording cannot be transcribed, however often it is tried. */
+export class Hopeless extends Error {}
+
+/** The transcript, or null while Sarvam is still working, or "unstarted" when the job never got its audio. */
+export async function readTranscription(job_id: string): Promise<{ language: string; spoken: Spoken[] } | "unstarted" | null> {
   const job = await api(`${JOB}/${job_id}/status`);
+  if (job.job_state === "Accepted") return "unstarted";
   if (job.job_state !== "Completed" && job.job_state !== "Failed") return null;
   const file = job.job_details?.[0];
   const output = file?.outputs?.[0]?.file_name;
-  if (file?.state !== "Success" || !output) throw new Error(`Sarvam could not transcribe this: ${file?.error_message || job.error_message || job.job_state}`);
+  if (file?.state !== "Success" || !output) throw new Hopeless(`Sarvam could not transcribe this: ${file?.error_message || job.error_message || job.job_state}`);
   const { download_urls } = await api(`${JOB}/download-files`, { job_id, files: [output] });
   const got = await fetch(download_urls[output].file_url);
   if (!got.ok) throw new Error(`Sarvam download replied ${got.status}`);
@@ -74,6 +85,7 @@ export function paragraphs({ words, diarized_transcript }: Raw): Spoken[] {
  */
 async function ask<T>(system: string, input: string, check: (reply: any) => T): Promise<T> {
   const messages = [{ role: "system", content: system }, { role: "user", content: `Reply in English.\n${input}` }];
+  const began = Date.now();
   for (let attempt = 1; ; attempt++) {
     const { choices } = await api("/v2/chat/completions", {
       model: "sarvam-105b",
@@ -88,7 +100,7 @@ async function ask<T>(system: string, input: string, check: (reply: any) => T): 
       return check(JSON.parse(reply));
     } catch (e) {
       const wrong = (e as Error).message;
-      if (attempt === 3) throw new Error(`Sarvam's reply was unusable: ${wrong}`);
+      if (attempt === 3 || (!pace.patient && Date.now() - began > 12_000)) throw new Error(`Sarvam's reply was unusable: ${wrong}`);
       // Asking the same thing again tends to give the same mistake, so say what it was.
       messages.push({ role: "assistant", content: reply }, { role: "user", content: `That is wrong: ${wrong}. Reply again with exactly the JSON asked for, in English.` });
     }

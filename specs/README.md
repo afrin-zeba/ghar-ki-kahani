@@ -4,8 +4,8 @@
 |---|---|---|
 | 001 | [UI on sample data](001-ui/spec.md) | Approved and frozen 26 Dec 2026. Phone checks left for 004 |
 | 002 | [Prove Sarvam on real voices](002-sarvam-proof/spec.md) | Built. Works on computer-voice samples. Waiting for real recordings |
-| 003 | [Families and sign-in](003-families/spec.md) | Built. Database set up, privacy test passed. Live, and real email sign-in works. Waiting for a second person to join by link. Owner chose to build it before the 002 real recordings |
-| 004 | Recording to story | Not specced |
+| 003 | [Families and sign-in](003-families/spec.md) | Built. Database set up, privacy test passed. Live, and real email sign-in works. Open to everyone since 27 Dec 2026. Waiting for a second person to join by link. Owner chose to build it before the 002 real recordings |
+| 004 | [Recording to story](004-recording-to-story/spec.md) | Built and tested with pretend families. Waiting for the owner to set up the database and try it live |
 | 005 | Weekly question | Not specced |
 | 006 | Family chat | Not specced |
 | 007 | Timeline and search | Not specced |

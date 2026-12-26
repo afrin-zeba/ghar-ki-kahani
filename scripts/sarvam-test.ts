@@ -4,8 +4,9 @@
 // Optional in the folder: names.txt (names and places to spell right) and searches.txt, one per line.
 import { mkdirSync, readdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { describe, embed, readTranscription, startTranscription, translate, type Spoken } from "../lib/sarvam.ts";
+import { createTranscription, describe, embed, pace, readTranscription, startTranscription, translate, type Spoken } from "../lib/sarvam.ts";
 
+pace.patient = true;
 const TYPES: Record<string, string> = { ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".webm": "audio/webm", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".aac": "audio/aac" };
 const [folder = "public/sample", ...only] = process.argv.slice(2);
 const files = readdirSync(folder).filter((f) => extname(f).toLowerCase() in TYPES && (!only.length || only.includes(f)));
@@ -46,13 +47,15 @@ async function run(file: string) {
   try {
     // A transcript already paid for is kept, so changing a prompt costs nothing extra.
     const kept = join(saved, `${file}.json`);
-    let heard: Awaited<ReturnType<typeof readTranscription>> = existsSync(kept) ? JSON.parse(readFileSync(kept, "utf8")) : null;
+    let heard: { language: string; spoken: Spoken[] } | null = existsSync(kept) ? JSON.parse(readFileSync(kept, "utf8")) : null;
     if (!heard) {
-      const job = await startTranscription(new Blob([readFileSync(join(folder, file))], { type: TYPES[extname(file).toLowerCase()] }), file, names);
+      const job = await createTranscription(names);
+      await startTranscription(job, new Blob([readFileSync(join(folder, file))], { type: TYPES[extname(file).toLowerCase()] }), file);
       while (!heard) {
         if (Date.now() - began > 10 * 60_000) throw new Error("No transcript after 10 minutes");
         await new Promise((done) => setTimeout(done, 5000));
-        heard = await readTranscription(job);
+        const got = await readTranscription(job);
+        if (got !== "unstarted") heard = got;
       }
       writeFileSync(kept, JSON.stringify(heard, null, 2));
     }

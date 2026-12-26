@@ -4,6 +4,7 @@
 .who:focus-visible { border-radius: 50%; }
 .text h2 { margin: 0 0 4px; font-family: var(--read); font-size: 1.5rem; line-height: 1.25; }
 .text { max-width: 54ch; }
+.text audio { width: 100%; margin-top: 12px; }
 .new { margin-left: 10px; padding: 1px 10px; font-weight: 600; color: #22140c; background: var(--amber); border-radius: 99px; }
 .ways { display: flex; gap: 10px; }
 .working::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; background: var(--amber); border-radius: 50%; animation: pulse 1.6s ease-in-out infinite alternate; }

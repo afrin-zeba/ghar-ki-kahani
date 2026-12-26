@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { QuestionView } from "@/components/QuestionView";
-import { getFamily } from "@/lib/family";
+import { getFamily, openStories } from "@/lib/family";
 import { moreQuestions } from "@/lib/questions";
 
 export default async function QuestionPage({ params }: { params: Promise<{ familyId: string; questionId: string }> }) {
@@ -9,5 +9,6 @@ export default async function QuestionPage({ params }: { params: Promise<{ famil
   const family = await getFamily(familyId);
   const question = [...family.questions, ...moreQuestions].find((q) => q.id === questionId);
   if (!question) notFound();
-  return <Suspense><QuestionView family={family} question={question} /></Suspense>;
+  const stories = await openStories(family, family.stories.filter((s) => s.questionId === questionId));
+  return <Suspense><QuestionView family={{ ...family, stories }} question={question} /></Suspense>;
 }

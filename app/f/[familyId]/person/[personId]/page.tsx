@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Disc } from "@/components/Disc";
 import { EditPerson } from "@/components/EditPerson";
 import { StoryRow } from "@/components/StoryRow";
-import { getFamily } from "@/lib/family";
+import { getFamily, openStories } from "@/lib/family";
 import styles from "./page.module.css";
 
 export default async function PersonPage({ params }: { params: Promise<{ familyId: string; personId: string }> }) {
@@ -11,7 +11,7 @@ export default async function PersonPage({ params }: { params: Promise<{ familyI
   const family = await getFamily(familyId);
   const person = family.people.find((p) => p.id === personId);
   if (!person) notFound();
-  const stories = family.stories.filter((s) => s.speakerId === person.id);
+  const stories = await openStories(family, family.stories.filter((s) => s.speakerId === person.id));
 
   return (
     <main className={styles.page}>

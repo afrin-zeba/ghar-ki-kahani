@@ -1,10 +1,10 @@
 -- Makes two pretend families, tries to cross between them, and undoes everything.
--- Paste into Supabase's SQL editor after setup.sql. Every line of the result must start with PASS.
+-- Paste into Supabase's SQL editor after setup.sql and stories.sql. Every line of the result must start with PASS.
 
 do $test$
 declare
   ann constant uuid := gen_random_uuid(); bob constant uuid := gen_random_uuid(); cat constant uuid := gen_random_uuid();
-  a uuid; b uuid; bob_person uuid; gran uuid; link text; n int; seen jsonb;
+  a uuid; b uuid; bob_person uuid; gran uuid; link text; told uuid; mine uuid; n int; seen jsonb;
   report text[] := '{}';
 begin
   begin
@@ -15,6 +15,11 @@ begin
     b := public.create_family('Bobs', 'Hindi', 'Bob');
     select id into bob_person from public.people;
     link := public.invite_link(b);
+    told := public.start_story(b, 'salary', bob_person, 60, 1000);
+    insert into storage.objects (bucket_id, name) values ('stories', b || '/' || told);
+    perform public.claim_step(b);
+    perform public.save_step(told, '{"job": "test"}');
+    perform public.save_step(told, '{"language": "hi-IN", "spoken": [{"speaker": "0", "start": 0, "end": 5, "text": "Namaste"}]}');
 
     perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
     a := public.create_family('Anns', 'Hindi', 'Ann');
@@ -45,6 +50,44 @@ begin
     begin perform public.accept_invite(link, gran); report := report || 'FAIL can join as someone from another family'::text;
     exception when others then report := report || 'PASS cannot join as someone from another family'::text; end;
 
+    select (select count(*) from public.stories) + (select count(*) from public.segments) + (select count(*) from public.events) into n;
+    report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' cannot read another family''s stories');
+    select count(*) into n from storage.objects where bucket_id = 'stories';
+    report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' cannot play another family''s audio');
+    begin delete from storage.objects where name = b || '/' || told; get diagnostics n = row_count;
+      report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' cannot delete another family''s audio');
+    exception when others then report := report || 'PASS cannot delete another family''s audio'::text; end;
+    begin insert into storage.objects (bucket_id, name) values ('stories', b || '/' || gen_random_uuid()); report := report || 'FAIL can add audio to another family'::text;
+    exception when others then report := report || 'PASS cannot add audio to another family'::text; end;
+    begin insert into storage.objects (bucket_id, name) values ('stories', a || '/' || gen_random_uuid()); report := report || 'FAIL can store audio without a story'::text;
+    exception when others then report := report || 'PASS cannot store audio without a story'::text; end;
+    begin perform public.start_story(b, 'salary', bob_person, 60, 1000); report := report || 'FAIL can add a story to another family'::text;
+    exception when others then report := report || 'PASS cannot add a story to another family'::text; end;
+    begin perform public.start_story(a, 'salary', bob_person, 60, 1000); report := report || 'FAIL can tell a story as someone from another family'::text;
+    exception when others then report := report || 'PASS cannot tell a story as someone from another family'::text; end;
+    begin perform public.claim_step(b); report := report || 'FAIL can work on another family''s story'::text;
+    exception when others then report := report || 'PASS cannot work on another family''s story'::text; end;
+    begin perform public.save_step(told, '{"wait": true}'); report := report || 'FAIL can write another family''s story'::text;
+    exception when others then report := report || 'PASS cannot write another family''s story'::text; end;
+    begin perform public.correct_story(told, 'x', 'x', gran, '[]', '{}'); report := report || 'FAIL can correct another family''s story'::text;
+    exception when others then report := report || 'PASS cannot correct another family''s story'::text; end;
+    begin perform public.retry_story(told); report := report || 'FAIL can retry another family''s story'::text;
+    exception when others then report := report || 'PASS cannot retry another family''s story'::text; end;
+    begin perform public.delete_story(told); report := report || 'FAIL can delete another family''s story'::text;
+    exception when others then report := report || 'PASS cannot delete another family''s story'::text; end;
+    begin update public.stories set title = 'x'; report := report || 'FAIL can change a story except through its functions'::text;
+    exception when others then report := report || 'PASS cannot change a story except through its functions'::text; end;
+    begin perform 1 from public.usage; report := report || 'FAIL can see how much others record'::text;
+    exception when others then report := report || 'PASS cannot see how much others record'::text; end;
+    for i in 1..2 loop
+      mine := public.start_story(a, 'salary', gran, 1200, 1000);
+      insert into storage.objects (bucket_id, name) values ('stories', a || '/' || mine);
+    end loop;
+    perform public.claim_step(a);
+    report := report || (case when public.claim_step(a) ->> 'story' is null then 'PASS' else 'FAIL' end || ' a family over its daily minutes waits');
+    begin perform public.delete_story(mine); report := report || 'FAIL a story is forgotten while its audio remains'::text;
+    exception when others then report := report || 'PASS a story is not forgotten while its audio remains'::text; end;
+
     perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
     perform public.create_family('Cats', 'Hindi', 'Cat');
     select count(*) into n from public.families;
@@ -57,6 +100,10 @@ begin
     report := report || (case when public.read_invite('made-up') is null then 'PASS' else 'FAIL' end || ' a made-up invite shows nothing');
     begin perform 1 from public.people; report := report || 'FAIL a signed-out visitor can read people'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot read people'::text; end;
+    begin perform 1 from public.stories; report := report || 'FAIL a signed-out visitor can read stories'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot read stories'::text; end;
+    select count(*) into n from storage.objects where bucket_id = 'stories';
+    report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' a signed-out visitor cannot play audio');
     begin perform public.create_family('Nobodys', 'Hindi', 'Nobody'); report := report || 'FAIL a signed-out visitor can start a family'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot start a family'::text; end;
     begin perform public.accept_invite(link, bob_person); report := report || 'FAIL a signed-out visitor can join'::text;

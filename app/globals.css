@@ -31,8 +31,8 @@ legend { padding: 0; }
 .btn.quiet:hover { background: rgb(243 231 209 / 0.09); }
 
 .field { display: grid; gap: 6px; font-weight: 600; }
-.field input, .field select { width: 100%; min-height: 50px; padding: 8px 14px; font-weight: 400; font-size: 1.125rem; background: rgb(0 0 0 / 0.25); border: 1px solid var(--rule); border-radius: 10px; }
-.field input:focus-visible, .field select:focus-visible { outline-offset: 0; border-radius: 10px; }
+.field input, .field select, .field textarea { width: 100%; min-height: 50px; padding: 8px 14px; font-weight: 400; font-size: 1.125rem; background: rgb(0 0 0 / 0.25); border: 1px solid var(--rule); border-radius: 10px; }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline-offset: 0; border-radius: 10px; }
 
 .page { max-width: 1040px; min-height: 100dvh; margin: 0 auto; padding: 28px clamp(18px, 4vw, 40px) 130px; }
 .page > header { margin-bottom: 32px; }

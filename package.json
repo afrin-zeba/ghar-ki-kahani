@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "test": "node --test lib/*.test.ts",
+    "backup": "node --env-file=.env.local scripts/backup.ts",
     "check": "next typegen && tsc --noEmit && npm test && next build"
   },
   "dependencies": {

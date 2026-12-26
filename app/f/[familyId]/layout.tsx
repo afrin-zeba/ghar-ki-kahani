@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Dock } from "@/components/Dock";
 import { WeekProvider } from "@/components/Week";
+import { Working } from "@/components/Working";
 import { getFamily } from "@/lib/family";
 
 export default async function FamilyLayout({ children, params }: { children: ReactNode; params: Promise<{ familyId: string }> }) {
@@ -9,6 +10,7 @@ export default async function FamilyLayout({ children, params }: { children: Rea
   return (
     <WeekProvider family={family}>
       {children}
+      {family.working && <Working key={family.working} familyId={familyId} />}
       <Dock familyId={familyId} />
     </WeekProvider>
   );

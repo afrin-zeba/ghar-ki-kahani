@@ -1,14 +1,45 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { startStory } from "@/app/actions";
 import type { Family } from "@/lib/types";
 import { People } from "./People";
 import { useWeek } from "./Week";
 import styles from "./Recorder.module.css";
 
-const LIMIT = 20 * 60;
+const LIMIT = 20 * 60, LARGEST = 25 * 1024 * 1024;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+const ending = (type: string) => (/webm/.test(type) ? ".webm" : /ogg|opus/.test(type) ? ".ogg" : /mpeg/.test(type) ? ".mp3" : /wav/.test(type) ? ".wav" : ".m4a");
+
+/** Seconds, or nothing when this browser cannot tell. */
+const lengthOf = (file: Blob) => new Promise<number | undefined>((done) => {
+  const probe = new Audio(), url = URL.createObjectURL(file);
+  const end = () => { clearTimeout(late); URL.revokeObjectURL(url); done(Number.isFinite(probe.duration) ? probe.duration : undefined); };
+  const late = setTimeout(end, 4000);
+  probe.preload = "metadata";
+  probe.onloadedmetadata = probe.onerror = end;
+  probe.src = url;
+});
+
+/** Straight to private storage: a recording is too large to pass through the website. */
+const upload = (url: string, audio: Blob, progress: (percent: number) => void, expired: () => void) => new Promise<void>((done, fail) => {
+  const x = new XMLHttpRequest();
+  x.open("PUT", url);
+  // Some phones give a voice note no type. The storage takes audio only.
+  x.setRequestHeader("content-type", audio.type.startsWith("audio/") ? audio.type.split(";")[0] : "audio/ogg");
+  x.setRequestHeader("cache-control", "max-age=0"); // so a deleted recording is not served from a cache
+  x.upload.onprogress = (e) => progress(Math.round((e.loaded / e.total) * 100));
+  x.onload = () => {
+    if (x.status < 300 || /Duplicate|already exists/.test(x.responseText)) return done(); // it had arrived the first time
+    expired();
+    fail(new Error(String(x.status)));
+  };
+  x.onerror = () => fail(new Error("offline"));
+  x.send(audio);
+});
 
 export function Recorder({ family, questionId, startWith }: { family: Family; questionId?: string; startWith?: string }) {
   const { asked } = useWeek();
@@ -18,6 +49,11 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
   const [state, setState] = useState<"idle" | "asking" | "recording">("idle");
   const [seconds, setSeconds] = useState(0);
   const [clip, setClip] = useState("");
+  const [audio, setAudio] = useState<Blob>();
+  const [sent, setSent] = useState<number>(); // percent, while sending
+  const [failed, setFailed] = useState("");
+  const place = useRef<string>(undefined); // where this recording is sent, kept so trying again never makes a second story
+  const router = useRouter();
   const [problem, setProblem] = useState("");
   const [kept, setKept] = useState(false);
   const orb = useRef<HTMLButtonElement>(null);
@@ -29,6 +65,50 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
     return () => { gone.current = true; finish.current(); };
   }, []);
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip); }, [clip]);
+
+  const real = !!family.joined;
+  const unsaved = real && !kept && (!!clip || state === "recording");
+  useEffect(() => {
+    if (!unsaved) return;
+    const close = (e: BeforeUnloadEvent) => e.preventDefault();
+    const follow = (e: MouseEvent) => {
+      const link = (e.target as Element).closest("a[href]");
+      if (link && !link.hasAttribute("download") && !confirm("Leave without saving this recording? It will be lost.")) { e.preventDefault(); e.stopPropagation(); }
+    };
+    addEventListener("beforeunload", close);
+    document.addEventListener("click", follow, true);
+    return () => { removeEventListener("beforeunload", close); document.removeEventListener("click", follow, true); };
+  }, [unsaved]);
+
+  const take = (blob: Blob, length?: number) => {
+    setProblem("");
+    if (real && blob.size > LARGEST) return setProblem("This file is larger than 25 MB. Choose a shorter recording.");
+    if (real && length && length > LIMIT + 30) return setProblem("This recording is longer than 20 minutes. Choose a shorter one.");
+    if (length) setSeconds(Math.max(1, Math.min(LIMIT, Math.round(length))));
+    else setSeconds(Math.max(1, Math.min(LIMIT, Math.round(blob.size / 2000)))); // length unknown: guess from the size of a voice note
+    setAudio(blob);
+    setClip(URL.createObjectURL(blob));
+  };
+
+  const add = async () => {
+    if (!real) return setKept(true);
+    setFailed("");
+    setSent(0);
+    try {
+      if (!place.current) {
+        const made = await startStory(family.id, { question: question!.id, teller: who!, seconds, bytes: audio!.size });
+        if (made.error) throw new Error(made.error);
+        place.current = made.url;
+      }
+      await upload(place.current!, audio!, setSent, () => { place.current = undefined; });
+      setKept(true);
+      router.refresh(); // the family layout now starts writing it down
+    } catch (e) {
+      const said = (e as Error).message;
+      setFailed(/[.]$/.test(said) && !said.startsWith("Failed") ? said : "The recording did not go through. It is still here. Check your connection and try again.");
+    }
+    setSent(undefined);
+  };
 
   const speaker = family.people.find((p) => p.id === who && !p.deathYear);
   const ready = !!speaker && agreed;
@@ -50,7 +130,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
     if (gone.current) return mic.getTracks().forEach((t) => t.stop());
 
     const type = ["audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
-    const recorder = new MediaRecorder(mic, type ? { mimeType: type } : undefined);
+    const recorder = new MediaRecorder(mic, type ? { mimeType: type, audioBitsPerSecond: 32_000 } : undefined);
     const parts: Blob[] = [];
     const context = new AudioContext();
     const meter = context.createAnalyser();
@@ -81,7 +161,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
       context.close();
       orb.current?.style.removeProperty("--level");
       if (gone.current) return;
-      setClip(URL.createObjectURL(new Blob(parts, { type: recorder.mimeType })));
+      take(new Blob(parts, { type: recorder.mimeType }), (performance.now() - began) / 1000);
       setState("idle");
     };
     setSeconds(0);
@@ -90,7 +170,10 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
     tick();
   };
 
-  const again = () => { setClip(""); setKept(false); setSeconds(0); };
+  const again = () => {
+    if (unsaved && !confirm("Record again? This recording will be lost.")) return;
+    place.current = undefined; setFailed(""); setClip(""); setKept(false); setSeconds(0);
+  };
 
   if (!family.people.length) {
     return (
@@ -111,21 +194,23 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
           <h1>{question?.title ?? "Tell a story"}</h1>
           {question && <p className={styles.asked}>{question.text}</p>}
           {question && <p className="muted">{question.textEn}</p>}
-          {family.joined && <p className={styles.early}>Saving recordings is still being built. You can try it here, but nothing is kept yet.</p>}
         </header>
 
         {clip ? (
           <section className={styles.result}>
-            <h2>{kept ? "That one is a keeper" : `${speaker?.familyName}’s recording`}</h2>
+            <h2>{kept ? (real ? "Saved" : "That one is a keeper") : `${speaker?.familyName}’s recording`}</h2>
             <audio controls src={clip} aria-label="Your recording" />
             {kept
-              ? <p role="status">Preview: the recording stayed on this device and was not uploaded. It disappears when you leave this page.</p>
+              ? <p role="status">{real ? "We are writing it down. You can leave this page: it carries on whenever someone in the family has the app open." : "Preview: the recording stayed on this device and was not uploaded. It disappears when you leave this page."}</p>
+              : sent !== undefined ? <p role="status">{sent < 100 ? `Sending, ${sent}%` : "Almost there"}</p>
+              : failed ? <p role="alert" className={styles.problem}>{failed}</p>
               : <p className="muted">Listen back before you add it.</p>}
             <div className={styles.row}>
               {kept
-                ? <Link className="btn" href={`/f/${family.id}`}>Back to the stories</Link>
-                : <button type="button" className="btn" onClick={() => setKept(true)}>Add to the family</button>}
-              <button type="button" className="btn quiet" onClick={again}>Record again</button>
+                ? <Link className="btn" href={real ? `/f/${family.id}/q/${question!.id}` : `/f/${family.id}`}>{real ? "See the story" : "Back to the stories"}</Link>
+                : <button type="button" className="btn" disabled={sent !== undefined} onClick={add}>{failed ? "Try again" : "Add to the family"}</button>}
+              {failed && <a className="btn quiet" href={clip} download={`${speaker?.familyName ?? "story"}${ending(audio!.type)}`}>Save to this device</a>}
+              <button type="button" className="btn quiet" disabled={sent !== undefined} onClick={again}>Record again</button>
             </div>
           </section>
         ) : (
@@ -137,6 +222,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
                 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
                 Everyone being recorded has agreed to it.
               </label>
+              {real && <p className="muted">Kept privately for your family. Sent to Sarvam AI to be written down.</p>}
             </fieldset>
             <div className={styles.booth}>
               <button ref={orb} type="button" className={styles.orb} data-live={state === "recording" || undefined} disabled={!ready || state === "asking"}
@@ -147,7 +233,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
               {state === "idle" && (
                 <label className={styles.file} data-off={!ready || undefined}>
                   Or choose an audio file, like a WhatsApp voice note
-                  <input type="file" accept="audio/*" disabled={!ready} onChange={(e) => { const f = e.target.files?.[0]; if (f) setClip(URL.createObjectURL(f)); }} />
+                  <input type="file" accept="audio/*" disabled={!ready} onChange={async (e) => { const f = e.target.files?.[0]; if (f) take(f, await lengthOf(f)); }} />
                 </label>
               )}
             </div>

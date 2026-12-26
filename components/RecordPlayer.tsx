@@ -49,7 +49,9 @@ function picture(three: THREE, src: string, paint: (c: CanvasRenderingContext2D,
 
 type Props = { family: Family; question: Question; story: Story; start: number; auto: boolean; onClose: () => void; readHref: string };
 
-export function RecordPlayer({ family, question, story, start, auto, onClose, readHref }: Props) {
+export function RecordPlayer({ start, auto, onClose, readHref, ...now }: Props) {
+  // As it was when opened: a refresh behind it, when another story is ready, must not restart the record.
+  const [{ family, question, story }] = useState(now);
   const host = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const lines = useRef<HTMLOListElement>(null);
@@ -326,9 +328,9 @@ export function RecordPlayer({ family, question, story, start, auto, onClose, re
           <h2>{story.title}</h2>
           <ol ref={lines} className={styles.lines}>
             {story.segments.map((s, i) => (
-              <li key={s.start} data-on={i === active || undefined}>
+              <li key={i} data-on={i === active || undefined}>
                 <button type="button" onClick={() => jump(s.start)} aria-current={i === active || undefined}>
-                  <span lang={story.language === "Hindi" ? "hi" : "en"}>{s.text}</span>
+                  <span lang={story.lang ?? (story.language === "Hindi" ? "hi" : "en")}>{s.by && <b>{s.by}: </b>}{s.text}</span>
                   {english && story.language !== "English" && <small>{s.textEn}</small>}
                 </button>
               </li>

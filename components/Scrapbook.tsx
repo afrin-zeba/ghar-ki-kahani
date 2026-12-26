@@ -24,13 +24,13 @@ export function Scrapbook({ family, question, story, onClose, listenHref }: { fa
     </div>,
     <div key="asked" className={styles.centre}>
       <p className={styles.lead}>{question.textEn}</p>
-      {event && <p className={styles.ticket}><b>{event.place}</b><span>{event.dateText}</span></p>}
+      {event && (event.place || event.dateText) && <p className={styles.ticket}><b>{event.place}</b><span>{event.dateText}</span></p>}
     </div>,
     <div key="title" className={styles.centre}>
       <h2>{story.title}</h2>
       <p className={styles.lead}>{story.summary}</p>
     </div>,
-    ...story.segments.map((s, i) => <div key={s.start} className={styles.prose}><p className={i ? undefined : styles.first}>{s.textEn}</p></div>),
+    ...story.segments.map((s, i) => <div key={i} className={styles.prose}><p className={i ? undefined : styles.first}>{s.by && <b>{s.by}: </b>}{s.textEn}</p></div>),
     <div key="teller" className={styles.centre}>
       <p className={styles.sign}>{teller.familyName}</p>
       <p>{story.language === "English" ? "Told in English." : `Told in ${story.language}, translated to English.`}</p>

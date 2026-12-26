@@ -81,7 +81,7 @@ A new family sees the first question on the fixed list and no stories. Saving th
 - [x] A1. A real email receives a code within a minute, and the code signs them in
 - [ ] A2. Wrong code, old code, asking too soon and no connection each show a clear message and keep the email typed
 - [ ] A3. After closing the browser they are still signed in, and going to Start opens their family. Sign out works
-- [ ] A4. Anyone who signs in can start a family, and sees only their own
+- [x] A4. Anyone who signs in can start a family, and sees only their own
 - [ ] A5. A three-generation family can be added, and the tree draws every link correctly
 - [ ] A6. Editing and removing a person is saved and seen by the other member
 - [ ] A7. A second person joins by the link, chooses who they are, and sees the same tree. The same person cannot be chosen twice
@@ -98,7 +98,7 @@ A box is ticked only once it works with the real Supabase project and a real ema
 
 - `setup.sql` and `privacy-test.sql` ran on a throwaway Postgres: all 18 lines pass, nothing is left behind, and the test fails when a protection is switched off.
 - A2 to A8, A10, A11 (fit) and A12 passed in Chrome with two pretend people and one stranger, against a stand-in for Supabase that used the real `setup.sql`. An old session was also renewed without signing the person out.
-- **Still open:** A4 needs the owner to run the new `create_family` in Supabase, then a second person to start a family. A13 is partly done: on 27 Dec 2026 the owner signed in on the live site, and its private pages are sent with `no-store`. A real second person joining by link is still to be tried. A1: the owner signed in with a real emailed code on 27 Dec 2026. A11 by keyboard only is not tested.
+- **Still open:** A13 is partly done: on 27 Dec 2026 the owner signed in on the live site, and its private pages are sent with `no-store`. A real second person joining by link is still to be tried. A1: the owner signed in with a real emailed code on 27 Dec 2026. A4: the owner reported a second person starting a family after the change that day; that families stay apart is covered by the privacy test. A11 by keyboard only is not tested.
 
 A wrong link in the tree is corrected by removing the person and adding them again. Someone who has joined cannot be removed until 007.
 
