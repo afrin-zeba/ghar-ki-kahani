@@ -9,7 +9,6 @@ declare
 begin
   begin
     insert into auth.users (id, email) values (ann, 'ann@test.invalid'), (bob, 'bob@test.invalid'), (cat, 'cat@test.invalid');
-    insert into public.starters values ('ann@test.invalid'), ('bob@test.invalid');
     set local role authenticated;
 
     perform set_config('request.jwt.claims', json_build_object('sub', bob, 'email', 'bob@test.invalid', 'role', 'authenticated')::text, true);
@@ -41,16 +40,15 @@ begin
     exception when others then report := report || 'PASS cannot move a person to another family'::text; end;
     begin perform 1 from public.invites; report := report || 'FAIL can list invites'::text;
     exception when others then report := report || 'PASS cannot list invites'::text; end;
-    begin insert into public.starters values ('spy@test.invalid'); report := report || 'FAIL can change who may start a family'::text;
-    exception when others then report := report || 'PASS cannot change who may start a family'::text; end;
     begin perform public.accept_invite(link, bob_person); report := report || 'FAIL two accounts can be one person'::text;
     exception when others then report := report || 'PASS two accounts cannot be one person'::text; end;
     begin perform public.accept_invite(link, gran); report := report || 'FAIL can join as someone from another family'::text;
     exception when others then report := report || 'PASS cannot join as someone from another family'::text; end;
 
     perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
-    begin perform public.create_family('Cats', 'Hindi', 'Cat'); report := report || 'FAIL anyone can start a family'::text;
-    exception when others then report := report || 'PASS only listed emails can start a family'::text; end;
+    perform public.create_family('Cats', 'Hindi', 'Cat');
+    select count(*) into n from public.families;
+    report := report || (case when n = 1 then 'PASS' else 'FAIL' end || ' anyone signed in can start a family, and sees only that one');
 
     set local role anon;
     perform set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -59,6 +57,8 @@ begin
     report := report || (case when public.read_invite('made-up') is null then 'PASS' else 'FAIL' end || ' a made-up invite shows nothing');
     begin perform 1 from public.people; report := report || 'FAIL a signed-out visitor can read people'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot read people'::text; end;
+    begin perform public.create_family('Nobodys', 'Hindi', 'Nobody'); report := report || 'FAIL a signed-out visitor can start a family'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot start a family'::text; end;
     begin perform public.accept_invite(link, bob_person); report := report || 'FAIL a signed-out visitor can join'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot join'::text; end;
 

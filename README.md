@@ -15,8 +15,8 @@ Families living apart repeat the same small talk while their parents' and grandp
 | A question every week, which anyone in the family can swap | Ready | Planned |
 | Recording by voice, once everyone has agreed to it | Ready | Planned |
 | Stories in the original language and in English, always linked to the voice | Ready | Tested on samples |
-| Sign-in by email code, and invites by link | Ready | Built, pilot families only |
-| A family tree, including people who will never sign in | Ready | Built, pilot families only |
+| Sign-in by email code, and invites by link | Ready | Built |
+| A family tree, including people who will never sign in | Ready | Built |
 | Family chat with voice notes | Ready | Planned |
 | Timeline, and search by meaning | Planned | Planned |
 | A digital book of stories at the end of the year | Planned | Planned |

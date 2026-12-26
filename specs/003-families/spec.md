@@ -14,7 +14,7 @@ A person signs in with a code sent to their email, starts a real family, adds pe
 
 **After building**
 
-6. Pastes `supabase/setup.sql` into Supabase's SQL editor and runs it, then adds the emails allowed to start a family.
+6. Pastes `supabase/setup.sql` into Supabase's SQL editor and runs it.
 7. Pastes and runs `supabase/privacy-test.sql`, and sends back the result.
 8. Signs in with a real email, and joins with a second one.
 9. Adds `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to Netlify's environment variables, before pushing. `.env.local` stays on the Mac, so the live site cannot see it.
@@ -55,7 +55,7 @@ Relations offered: mother, father, husband or wife, child, brother or sister.
 - **The database enforces privacy, not page code.** A member reads and writes only their own family. A signed-out visitor reads nothing but the sample family, which is not in the database.
 - A page trusts only a verified sign-in, never the cookie alone.
 - The website never holds Supabase's secret key. Creating a family and joining one run as small database functions.
-- Only emails on the owner's list can start a family, so strangers cannot use up the Sarvam credit later. Anyone with an invite can join.
+- Anyone who signs in can start a family. The owner opened this on 27 Dec 2026; before that, only emails on a list could. Because strangers can now start families, 004 needs a limit for the whole app, not only per family, before recordings spend Sarvam credit.
 - An invite link is long and random, works for the whole family, and stops after 14 days. Before sign-in it shows only the family's name and who sent it.
 - One account per person in the tree, and one person per account in each family.
 - A family has at most 100 people. Names have at most 60 characters.
@@ -65,7 +65,7 @@ Relations offered: mother, father, husband or wife, child, brother or sister.
 ## How it is built
 
 - **Dependencies, approved with the plan:** `@supabase/supabase-js`, `@supabase/ssr`.
-- `supabase/setup.sql`: tables `families`, `members`, `people`, `relationships`, `invites`, `starters`; access rules; functions `create_family`, `add_person`, `invite_link`, `read_invite`, `accept_invite`.
+- `supabase/setup.sql`: tables `families`, `members`, `people`, `relationships`, `invites`; access rules; functions `create_family`, `add_person`, `invite_link`, `read_invite`, `accept_invite`.
 - `supabase/privacy-test.sql`: makes two pretend families, tries to cross between them, reports each attempt, and undoes everything.
 - `lib/supabase.ts`: the connection for the signed-in person. `proxy.ts`: keeps them signed in.
 - `lib/family.ts`: `getFamily(id)` returns the same `Family` object the screens use today, from the database or the sample. Pages that import `lib/fixtures.ts` use it instead.
@@ -81,7 +81,7 @@ A new family sees the first question on the fixed list and no stories. Saving th
 - [x] A1. A real email receives a code within a minute, and the code signs them in
 - [ ] A2. Wrong code, old code, asking too soon and no connection each show a clear message and keep the email typed
 - [ ] A3. After closing the browser they are still signed in, and going to Start opens their family. Sign out works
-- [ ] A4. An email that is not on the list cannot start a family, and is told why
+- [ ] A4. Anyone who signs in can start a family, and sees only their own
 - [ ] A5. A three-generation family can be added, and the tree draws every link correctly
 - [ ] A6. Editing and removing a person is saved and seen by the other member
 - [ ] A7. A second person joins by the link, chooses who they are, and sees the same tree. The same person cannot be chosen twice
@@ -98,7 +98,7 @@ A box is ticked only once it works with the real Supabase project and a real ema
 
 - `setup.sql` and `privacy-test.sql` ran on a throwaway Postgres: all 18 lines pass, nothing is left behind, and the test fails when a protection is switched off.
 - A2 to A8, A10, A11 (fit) and A12 passed in Chrome with two pretend people and one stranger, against a stand-in for Supabase that used the real `setup.sql`. An old session was also renewed without signing the person out.
-- **Still open:** A13 needs the live site. A1: the owner signed in with a real emailed code on 27 Dec 2026. A11 by keyboard only is not tested.
+- **Still open:** A4 needs the owner to run the new `create_family` in Supabase, then a second person to start a family. A13 is partly done: on 27 Dec 2026 the owner signed in on the live site, and its private pages are sent with `no-store`. A real second person joining by link is still to be tried. A1: the owner signed in with a real emailed code on 27 Dec 2026. A11 by keyboard only is not tested.
 
 A wrong link in the tree is corrected by removing the person and adding them again. Someone who has joined cannot be removed until 007.
 

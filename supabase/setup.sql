@@ -1,5 +1,4 @@
 -- Families and sign-in (specs/003-families). Paste into Supabase's SQL editor and run once.
--- Afterwards, allow someone to start a family:  insert into starters values ('name@example.com');
 
 begin;
 
@@ -53,9 +52,6 @@ create table invites (
   expires_at timestamptz not null default now() + interval '14 days'
 );
 
--- Emails allowed to start a family. Only the owner can see or change it, from the dashboard.
-create table starters (email text primary key check (email = lower(trim(email))));
-
 create function is_member(family uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.members where family_id = family and user_id = (select auth.uid()));
@@ -66,7 +62,6 @@ alter table people enable row level security;
 alter table relationships enable row level security;
 alter table members enable row level security;
 alter table invites enable row level security;
-alter table starters enable row level security;
 
 create policy "members read their family" on families for select to authenticated using (is_member(id));
 create policy "members read people" on people for select to authenticated using (is_member(family_id));
@@ -75,8 +70,8 @@ create policy "members remove people" on people for delete to authenticated usin
 create policy "members read relationships" on relationships for select to authenticated using (is_member(family_id));
 create policy "members read members" on members for select to authenticated using (is_member(family_id));
 
--- Everything else is written by the functions below. invites and starters have no policy, so nobody reads them.
-revoke all on families, people, relationships, members, invites, starters from anon, authenticated;
+-- Everything else is written by the functions below. invites has no policy, so nobody reads it.
+revoke all on families, people, relationships, members, invites from anon, authenticated;
 grant select on families, people, relationships, members to authenticated;
 grant update (name, family_name, birth_year, death_year), delete on people to authenticated;
 
@@ -84,9 +79,7 @@ create function create_family(family_name text, family_language text, my_name te
 language plpgsql security definer set search_path = '' as $$
 declare family uuid; me uuid;
 begin
-  if auth.uid() is null or not exists (select 1 from public.starters where email = lower(auth.jwt() ->> 'email')) then
-    raise exception 'not_allowed';
-  end if;
+  if auth.uid() is null then raise exception 'not_allowed'; end if;
   insert into public.families (name, language) values (trim(family_name), family_language) returning id into family;
   insert into public.people (family_id, name, family_name) values (family, trim(my_name), trim(my_name)) returning id into me;
   insert into public.members (family_id, user_id, person_id) values (family, auth.uid(), me);

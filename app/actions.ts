@@ -55,7 +55,6 @@ export async function createFamily(name: string, language: string, me: string): 
   if (!(await getUser())) return SIGN_IN;
   if (!text(name, 40) || !text(me, 60)) return { error: "Fill in both names." };
   const { data, error } = await (await supabase()).rpc("create_family", { family_name: text(name, 40), family_language: text(language, 20), my_name: text(me, 60) });
-  if (error?.message === "not_allowed") return { error: "This email cannot start a family yet, because we are trying the app with a few families first. If your family has an invite link, open that instead." };
   return error ? refusal(error) : { go: `/start?f=${data}` };
 }
 
