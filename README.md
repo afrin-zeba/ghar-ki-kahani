@@ -6,7 +6,7 @@ Families living apart repeat the same small talk while their parents' and grandp
 
 ![The home page, with a printed matchbox label of a radio](docs/screenshots/home.jpg)
 
-> **Status:** early. Every screen below works on a made-up sample family, and nothing you enter is saved or sent. Transcription and translation have been tested on computer-voice samples, but are not connected to the app yet.
+> **Status:** early. Families can sign in, build their tree and invite each other. Recording, weekly questions and chat work only as a preview: nothing you record or write there is saved. Transcription and translation have been tested on computer-voice samples, but are not connected to the app yet.
 
 ## Features
 
@@ -15,7 +15,8 @@ Families living apart repeat the same small talk while their parents' and grandp
 | A question every week, which anyone in the family can swap | Ready | Planned |
 | Recording by voice, once everyone has agreed to it | Ready | Planned |
 | Stories in the original language and in English, always linked to the voice | Ready | Tested on samples |
-| A family tree, including people who will never sign in | Ready | Planned |
+| Sign-in by email code, and invites by link | Ready | Built, pilot families only |
+| A family tree, including people who will never sign in | Ready | Built, pilot families only |
 | Family chat with voice notes | Ready | Planned |
 | Timeline, and search by meaning | Planned | Planned |
 | A digital book of stories at the end of the year | Planned | Planned |
@@ -70,7 +71,7 @@ The week's question stays at the top. Talk, voice notes and new stories sit belo
 
 Sign in with a code, name the family, add people and invite them.
 
-![The step that asks who is in the family](docs/screenshots/start.jpg)
+![The step that gives a link to send to the family](docs/screenshots/start.jpg)
 
 ### On a phone
 
@@ -86,7 +87,9 @@ npm run dev     # http://localhost:3000, then "Look around a sample family"
 npm run check   # types, tests, build
 ```
 
-The app needs no keys yet. To try the Sarvam test on the computer-voice samples, copy `.env.example` to `.env.local`, add a [Sarvam](https://www.sarvam.ai) key, and run:
+The sample family needs no keys. For sign-in, create a [Supabase](https://supabase.com) project, copy `.env.example` to `.env.local`, fill in the two Supabase lines, and follow the setup steps in [specs/003-families/spec.md](specs/003-families/spec.md).
+
+To try the Sarvam test on the computer-voice samples, add a [Sarvam](https://www.sarvam.ai) key to `.env.local` and run:
 
 ```bash
 node --env-file=.env.local scripts/sarvam-test.ts
@@ -96,7 +99,7 @@ It costs a rupee or two and writes `private/results.html`.
 
 ## Built with
 
-Next.js, React, TypeScript and Three.js. Sarvam AI for speech, translation and search. Supabase and Netlify are planned for accounts, storage and hosting.
+Next.js, React, TypeScript and Three.js. Sarvam AI for speech, translation and search. Supabase for accounts and the database, Netlify for hosting.
 
 ## How it is built
 

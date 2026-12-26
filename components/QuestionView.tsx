@@ -42,8 +42,8 @@ export function QuestionView({ family, question }: { family: Family; question: Q
           )}
         </div>
       </main>
-      {reading && <Scrapbook key={reading.id} family={family} question={question} story={reading} onClose={close} listenHref={`${here}?play=${reading.id}`} />}
-      {playing && <RecordPlayer key={playing.id} family={family} question={question} story={playing} start={Number(search.get("p")) || 0} onClose={close} readHref={`${here}?read=${playing.id}`} />}
+      {reading && <Scrapbook key={reading.id} family={family} question={question} story={reading} onClose={close} listenHref={`${here}?play=${reading.id}&auto=1`} />}
+      {playing && <RecordPlayer key={playing.id} family={family} question={question} story={playing} start={Number(search.get("p")) || 0} auto={search.has("auto")} onClose={close} readHref={`${here}?read=${playing.id}`} />}
     </>
   );
 }

@@ -12,7 +12,7 @@ export default function Welcome() {
         <p>One question a week. Your family&rsquo;s stories, kept in their own voices.</p>
         <div className={styles.ways}>
           <Link className="btn" href="/start">Start your family</Link>
-          <Link className="btn quiet" href="/join/sample">I have an invite</Link>
+          <Link className="btn quiet" href="/join">I have an invite</Link>
         </div>
         <Link className={styles.look} href="/f/saxena">Look around a sample family</Link>
       </div>

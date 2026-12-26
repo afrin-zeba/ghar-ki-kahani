@@ -1,0 +1,28 @@
+import "server-only";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import { cache } from "react";
+
+const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_PUBLISHABLE_KEY;
+export const signInWorks = !!(url && key);
+
+/** The database as the signed-in person sees it. Make a new one for every request. */
+export async function supabase() {
+  const jar = await cookies();
+  return createServerClient(url!, key!, {
+    cookies: {
+      getAll: () => jar.getAll(),
+      setAll: (all) => {
+        // Pages may not write cookies; proxy.ts has already refreshed them there.
+        try { for (const { name, value, options } of all) jar.set(name, value, options); } catch {}
+      },
+    },
+  });
+}
+
+/** The signed-in person's account id, from a verified token. */
+export const getUser = cache(async (): Promise<string | undefined> => {
+  if (!signInWorks) return;
+  const { data } = await (await supabase()).auth.getClaims();
+  return data?.claims.sub;
+});

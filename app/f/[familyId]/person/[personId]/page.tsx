@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Disc } from "@/components/Disc";
+import { EditPerson } from "@/components/EditPerson";
 import { StoryRow } from "@/components/StoryRow";
-import { families } from "@/lib/fixtures";
+import { getFamily } from "@/lib/family";
 import styles from "./page.module.css";
 
 export default async function PersonPage({ params }: { params: Promise<{ familyId: string; personId: string }> }) {
   const { familyId, personId } = await params;
-  const family = families[familyId];
-  const person = family?.people.find((p) => p.id === personId);
+  const family = await getFamily(familyId);
+  const person = family.people.find((p) => p.id === personId);
   if (!person) notFound();
   const stories = family.stories.filter((s) => s.speakerId === person.id);
 
@@ -24,6 +25,7 @@ export default async function PersonPage({ params }: { params: Promise<{ familyI
             {person.birthYear && <p className="muted">{person.deathYear ? `${person.birthYear} to ${person.deathYear}` : `Born ${person.birthYear}`}</p>}
           </div>
         </header>
+        {family.joined && <EditPerson familyId={family.id} person={person} joined={family.joined.includes(person.id)} />}
         {stories.length ? (
           <ul className={styles.stories}>{stories.map((s) => <StoryRow key={s.id} family={family} story={s} onPersonPage />)}</ul>
         ) : (

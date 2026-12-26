@@ -1,110 +1,127 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { addPerson, createFamily, inviteLink, removePerson } from "@/app/actions";
+import { alsoAsk, RELATIONS, type Relation } from "@/lib/relations";
+import type { Family } from "@/lib/types";
+import { SignIn } from "./SignIn";
 import { Split } from "./Split";
 import styles from "./Start.module.css";
+import { useSend } from "./useSend";
 
-const STEPS = ["email", "code", "family", "people", "invite"] as const;
-const SCENES = { email: "radio", code: "radio", family: "home", people: "food", invite: "scooter" };
+export type Step = "email" | "family" | "people" | "invite";
+const SCENES = { email: "radio", family: "home", people: "food", invite: "scooter" };
+const NUMBER = { email: 1, family: 2, people: 3, invite: 4 };
 const LANGUAGES = ["Hindi", "English", "Bengali", "Gujarati", "Kannada", "Malayalam", "Marathi", "Odia", "Punjabi", "Tamil", "Telugu", "Urdu"];
-const RELATIONS = ["Me", "Mother", "Father", "Grandmother", "Grandfather", "Husband or wife", "Brother or sister", "Child", "Someone else"];
 
-export function Start({ from }: { from?: string }) {
-  const [step, setStep] = useState(Math.max(0, STEPS.indexOf(from as (typeof STEPS)[number])));
-  const [email, setEmail] = useState("");
-  const [family, setFamily] = useState("");
-  const [people, setPeople] = useState<{ name: string; relation: string }[]>([]);
-  const [copied, setCopied] = useState("");
-  const heading = useRef<HTMLHeadingElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) first.current = false;
-    else heading.current?.focus();
-  }, [step]);
+export function Start({ step, family }: { step: Step; family?: Family }) {
+  const back = step === "invite" ? `/start?f=${family!.id}` : step === "people" ? `/f/${family!.id}/tree` : "/";
+  return (
+    <Split print={SCENES[step]}>
+      <div className={styles.top}>
+        <Link href={back}>← Back</Link>
+        <span className="muted">Step {NUMBER[step]} of 4</span>
+      </div>
+      {step === "email" && <SignIn title="Let’s begin with you" />}
+      {step === "family" && <NameFamily />}
+      {step === "people" && <AddPeople family={family!} />}
+      {step === "invite" && <Invite family={family!} />}
+    </Split>
+  );
+}
 
-  const next = (e: FormEvent) => { e.preventDefault(); setStep(step + 1); };
-  const title = (text: string) => <h1 ref={heading} tabIndex={-1} className={styles.title}>{text}</h1>;
+function NameFamily() {
+  const { busy, error, send } = useSend();
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget), get = (name: string) => String(data.get(name));
+    send(() => createFamily(get("family"), get("language"), get("me")));
+  };
+  return (
+    <form onSubmit={submit}>
+      <h1>Name your family</h1>
+      <label className="field">Family name<input name="family" required pattern=".*\S.*" title="Your family name" maxLength={40} /></label>
+      <label className="field">Your own name<input name="me" required pattern=".*\S.*" title="Your name" maxLength={60} autoComplete="name" /></label>
+      <label className="field">Language for the weekly question<select name="language">{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select></label>
+      <p className="muted">Everyone can answer in whichever language they like.</p>
+      <button className="btn" disabled={busy}>{busy ? "Creating" : "Create family"}</button>
+      {error && <p role="alert" className={styles.problem}>{error}</p>}
+    </form>
+  );
+}
 
-  const addPerson = (e: FormEvent<HTMLFormElement>) => {
+function AddPeople({ family }: { family: Family }) {
+  const [relation, setRelation] = useState<Relation>("mother");
+  const [of, setOf] = useState(family.meId ?? family.people[0].id);
+  const [also, setAlso] = useState(true);
+  const { busy, error, send } = useSend();
+  const named = (id?: string) => family.people.find((p) => p.id === id);
+  // Someone may have removed the chosen person meanwhile.
+  const chosen = named(of) ?? family.people[0];
+  const other = named(alsoAsk(family.relationships, relation, chosen.id));
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget, data = new FormData(form);
-    const name = String(data.get("name")).trim();
-    if (!name) return;
-    setPeople([...people, { name, relation: String(data.get("relation")) }]);
-    form.reset();
-    form.querySelector("input")!.focus();
-  };
-  const copy = async () => {
-    const link = `${location.origin}/join/sample`;
-    try { await navigator.clipboard.writeText(link); setCopied("Link copied. Paste it in your family group."); }
-    catch { setCopied(`Copy this link: ${link}`); }
+    send(() => addPerson(family.id, { name: String(data.get("name")), called: String(data.get("called")), relation, of: chosen.id, also }), () => {
+      form.reset();
+      setAlso(true);
+      form.querySelector("input")!.focus();
+    });
   };
 
   return (
-    <Split print={SCENES[STEPS[step]]}>
-      <div className={styles.top}>
-        {step ? <button type="button" onClick={() => setStep(step - 1)}>← Back</button> : <Link href="/">← Back</Link>}
-        <span className="muted">Step {step + 1} of {STEPS.length}</span>
-      </div>
+    <>
+      <form onSubmit={submit}>
+        <h1>Who is in the {family.name} family?</h1>
+        <p className="muted">Add everyone, even if they will never sign in: grandparents, babies, those who have passed.</p>
+        <div className={styles.pair}>
+          <label className="field">Name<input name="name" required pattern=".*\S.*" title="Their name" maxLength={60} autoComplete="off" /></label>
+          <label className="field">Family calls them<input name="called" maxLength={60} autoComplete="off" placeholder="Dadi" /></label>
+        </div>
+        <div className={styles.pair}>
+          <label className="field">They are the<select value={relation} onChange={(e) => { setRelation(e.target.value as Relation); setAlso(true); }}>{RELATIONS.map((r) => <option key={r}>{r}</option>)}</select></label>
+          <label className="field">of<select value={chosen.id} onChange={(e) => { setOf(e.target.value); setAlso(true); }}>{family.people.map((p) => <option key={p.id} value={p.id}>{p.familyName}{p.id === family.meId ? " (you)" : ""}</option>)}</select></label>
+        </div>
+        {other && (
+          <label className={styles.also}>
+            <input type="checkbox" checked={also} onChange={(e) => setAlso(e.target.checked)} />
+            {relation === "child" ? `${other.familyName} is also their parent` : `They are ${other.familyName}’s husband or wife`}
+          </label>
+        )}
+        <button className="btn quiet" disabled={busy}>{busy ? "Saving" : "Add person"}</button>
+        {error && <p role="alert" className={styles.problem}>{error}</p>}
+      </form>
+      <ul className={styles.people} aria-live="polite">
+        {family.people.map((p) => (
+          <li key={p.id}>
+            <span>{p.familyName}</span><span className="muted">{p.id === family.meId ? "You" : p.name === p.familyName ? "" : p.name}</span>
+            {!family.joined?.includes(p.id) && <button type="button" disabled={busy} aria-label={`Remove ${p.familyName}`} onClick={() => send(async () => ({ error: (await removePerson(family.id, p.id)).error }))}>Remove</button>}
+          </li>
+        ))}
+      </ul>
+      <Link className="btn" href={`/start?f=${family.id}&step=invite`}>Continue</Link>
+    </>
+  );
+}
 
-      {STEPS[step] === "email" && (
-        <form onSubmit={next}>
-          {title("Let’s begin with you")}
-          <label className="field">Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <p className="muted">We will send a 6-digit code. No password to remember.</p>
-          <button className="btn">Send code</button>
-        </form>
-      )}
-      {STEPS[step] === "code" && (
-        <form onSubmit={next}>
-          {title("Check your email")}
-          <label className="field">6-digit code{email && ` sent to ${email}`}<input className={styles.code} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title="Six numbers" /></label>
-          <p className="muted">This is a preview, so no email was sent. Any six numbers work.</p>
-          <button className="btn">Continue</button>
-        </form>
-      )}
-      {STEPS[step] === "family" && (
-        <form onSubmit={next}>
-          {title("Name your family")}
-          <label className="field">Family name<input required pattern=".*\S.*" title="Your family name" maxLength={40} value={family} onChange={(e) => setFamily(e.target.value)} placeholder="Saxena" /></label>
-          <label className="field">Language for the weekly question<select>{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select></label>
-          <p className="muted">Everyone can answer in whichever language they like.</p>
-          <button className="btn">Create family</button>
-        </form>
-      )}
-      {STEPS[step] === "people" && (
-        <>
-          <form onSubmit={addPerson}>
-            {title(family ? `Who is in the ${family.trim()} family?` : "Who is in your family?")}
-            <p className="muted">Add everyone, even if they will never sign in: grandparents, babies, those who have passed.</p>
-            <div className={styles.pair}>
-              <label className="field">Name<input name="name" required maxLength={60} /></label>
-              <label className="field">They are my<select name="relation">{RELATIONS.map((r) => <option key={r}>{r}</option>)}</select></label>
-            </div>
-            <button className="btn quiet">Add person</button>
-          </form>
-          <ul className={styles.people} aria-live="polite">
-            {people.map((p, i) => (
-              <li key={i}>
-                <span>{p.name}</span><span className="muted">{p.relation}</span>
-                <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPeople(people.filter((_, j) => j !== i))}>Remove</button>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="btn" disabled={!people.length} onClick={() => setStep(step + 1)}>{people.length ? "Continue" : "Add at least one person"}</button>
-        </>
-      )}
-      {STEPS[step] === "invite" && (
-        <>
-          {title("Bring everyone in")}
-          <p>Send this link to your family. They open it, choose who they are, and join.</p>
-          <button type="button" className="btn" onClick={copy}>Copy invite link</button>
-          <p role="status" className={styles.copied}>{copied}</p>
-          <Link className="btn quiet" href="/f/saxena">Go to the first question</Link>
-        </>
-      )}
-      <p className={`${styles.note} muted`}>Preview: nothing you type here is saved or sent. The next screens show a sample family.</p>
-    </Split>
+function Invite({ family }: { family: Family }) {
+  const [copied, setCopied] = useState("");
+  const { busy, error, send } = useSend();
+  const copy = () => send(() => inviteLink(family.id), async ({ path }) => {
+    const link = location.origin + path;
+    try { await navigator.clipboard.writeText(link); setCopied("Link copied. Paste it in your family group. It works for 14 days at most."); }
+    catch { setCopied(`Copy this link: ${link}`); }
+  });
+  return (
+    <>
+      <h1>Bring everyone in</h1>
+      <p>Send this link to your family. They open it, choose who they are, and join.</p>
+      <p className="muted">Anyone who has the link can join, so share it only with family.</p>
+      <button type="button" className="btn" disabled={busy} onClick={copy}>{busy ? "Making the link" : "Copy invite link"}</button>
+      <p role="status" className={styles.copied}>{error || copied}</p>
+      <Link className="btn quiet" href={`/f/${family.id}`}>Go to the first question</Link>
+    </>
   );
 }

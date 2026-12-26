@@ -97,7 +97,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
       <main className="page">
         <h1>Who is speaking?</h1>
         <p style={{ margin: "14px 0 24px" }}>Add someone to your family before recording their first story.</p>
-        <Link className="btn" href="/start?step=people">Add a person</Link>
+        <Link className="btn" href={`/start?f=${family.id}`}>Add a person</Link>
       </main>
     );
   }
@@ -111,6 +111,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
           <h1>{question?.title ?? "Tell a story"}</h1>
           {question && <p className={styles.asked}>{question.text}</p>}
           {question && <p className="muted">{question.textEn}</p>}
+          {family.joined && <p className={styles.early}>Saving recordings is still being built. You can try it here, but nothing is kept yet.</p>}
         </header>
 
         {clip ? (

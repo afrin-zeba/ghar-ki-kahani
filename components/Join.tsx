@@ -1,31 +1,33 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { canJoin } from "@/lib/people";
-import type { Family } from "@/lib/types";
+import { joinFamily } from "@/app/actions";
+import type { Person } from "@/lib/types";
 import { People } from "./People";
-import { Split } from "./Split";
+import styles from "./Start.module.css";
+import { useSend } from "./useSend";
 
-export function Join({ family }: { family: Family }) {
-  const router = useRouter();
+export function Join({ token, family, from, people }: { token: string; family: string; from: string; people: Person[] }) {
   const [who, setWho] = useState<string>();
-  const person = family.people.find((p) => p.id === who);
-  const adults = family.people.filter(canJoin);
+  const { busy, error, send } = useSend();
+  const person = people.find((p) => p.id === who);
   return (
-    <Split print="friend">
-      <form onSubmit={(e) => { e.preventDefault(); router.push(`/f/${family.id}`); }}>
-        <div>
-          <p className="muted">Neha invited you</p>
-          <h1>Join the {family.name} family</h1>
-        </div>
-        <fieldset>
-          <legend style={{ marginBottom: 18 }}>Which one are you?</legend>
-          <People people={adults} value={who} onChange={setWho} />
-        </fieldset>
-        <button className="btn" disabled={!person}>{person ? `Join as ${person.familyName}` : "Choose who you are"}</button>
-        <p className="muted">Preview: nothing is saved. This opens a sample family.</p>
-      </form>
-    </Split>
+    <form onSubmit={(e) => { e.preventDefault(); if (person) send(() => joinFamily(token, person.id)); }}>
+      <div>
+        <p className="muted">{from} invited you</p>
+        <h1>Join the {family} family</h1>
+      </div>
+      {people.length > 0 && (
+        <>
+          <fieldset>
+            <legend style={{ marginBottom: 18 }}>Which one are you?</legend>
+            <People people={people} value={who} onChange={setWho} />
+          </fieldset>
+          <button className="btn" disabled={!person || busy}>{busy ? "Joining" : person ? `Join as ${person.familyName}` : "Choose who you are"}</button>
+        </>
+      )}
+      {error && <p role="alert" className={styles.problem}>{error}</p>}
+      <p className="muted">Not here? Ask {from} to add you to the tree, then open this link again.</p>
+    </form>
   );
 }

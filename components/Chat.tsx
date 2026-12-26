@@ -85,10 +85,11 @@ export function Chat({ family }: { family: Family }) {
           </ul>
         </div>
       </dialog>
+      {family.joined && <p className={`${styles.early} muted`}>Chat is still being built. Nothing you write or change here is saved or seen by others yet.</p>}
       {!messages.length && (
         <div className={styles.empty}>
           <p>It is quiet in here. Invite your family to start talking.</p>
-          <Link className="btn" href="/start?step=invite">Invite family</Link>
+          <Link className="btn" href={`/start?f=${family.id}&step=invite`}>Invite family</Link>
         </div>
       )}
       <ol className={styles.talk} aria-live="polite">

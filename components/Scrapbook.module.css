@@ -8,6 +8,9 @@
 .table { perspective: 2600px; perspective-origin: 50% 30%; animation: land 1.15s var(--ease) both; }
 @keyframes land { from { opacity: 0; transform: translateY(46vh) scale(0.8) rotate(5deg); } }
 .book { position: relative; width: calc(var(--w) * 2); height: var(--h); transform-style: preserve-3d; transition: transform var(--turn); transform: rotateX(7deg); }
+/* Unturned pages sit behind the book's own plane, which would otherwise catch their clicks. */
+.book { pointer-events: none; }
+.face { pointer-events: auto; }
 .book[data-at="front"] { transform: rotateX(16deg) translateX(-25%); }
 .book[data-at="back"] { transform: rotateX(16deg) translateX(25%); }
 .book::after { content: ""; position: absolute; inset: auto 1% -26px; height: 60px; background: radial-gradient(closest-side, rgb(0 0 0 / 0.75), transparent); transform: translateZ(-16px); filter: blur(8px); transition: inset var(--turn); }

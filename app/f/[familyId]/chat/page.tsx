@@ -1,6 +1,6 @@
 import { Chat } from "@/components/Chat";
-import { families } from "@/lib/fixtures";
+import { getFamily } from "@/lib/family";
 
 export default async function ChatPage({ params }: { params: Promise<{ familyId: string }> }) {
-  return <Chat family={families[(await params).familyId]} />;
+  return <Chat family={await getFamily((await params).familyId)} />;
 }

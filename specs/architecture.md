@@ -53,9 +53,9 @@ The server carries on after the upload replies, using `after()`. Netlify stops o
 
 ## Data model
 
-One migration, `supabase/migrations/0001_init.sql`:
+`supabase/setup.sql` holds the first group; later features add theirs:
 
-- `families` (name, language), `members` (user, family, role, linked person), `invites` (token, expiry)
+- `families` (name, language), `members` (user, family, linked person), `invites` (token, expiry), `starters` (emails that may start a family)
 - `people`: tree cards, separate from accounts, so babies, elders and late grandparents can exist without logging in
 - `relationships`: `parent_of` or `partner_of`
 - `questions` (family, week, question id from the fixed list), unique per family and week. The text lives in the code.
@@ -88,8 +88,8 @@ scripts/backup.ts     npm run backup, run on the owner's Mac
 
 Features and their status are in [README.md](README.md). What each one covers:
 
-- **003 families and sign-in:** 6-digit email code (a link often opens in the mail app's own browser and loses the session), create a family, people and relationships, invites. Each person has one name shown to everyone.
-- **004 recording to story:** upload, pipeline, Retry, corrections, delete, 20 recordings per family per day, backup script, first deploy.
+- **003 families and sign-in:** email code (a link often opens in the mail app's own browser and loses the session), create a family, people and relationships, invites. Each person has one name shown to everyone.
+- **004 recording to story:** upload, pipeline, Retry, corrections, delete, 20 recordings per family per day, backup script, and a check on Netlify that a long recording finishes. The site is online since 26 Dec 2026.
 - **005 weekly question:** the fixed list, one a week, created when the first person opens the app that week. Anyone can swap it. Questions translated once and saved in the code.
 - **006 family chat:** live messages and voice notes.
 - **007 timeline and search:** plus leaving, removing members, cancelling invites, deleting a family. The pilot starts after this.

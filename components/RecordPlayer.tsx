@@ -47,9 +47,9 @@ function picture(three: THREE, src: string, paint: (c: CanvasRenderingContext2D,
   return texture;
 }
 
-type Props = { family: Family; question: Question; story: Story; start: number; onClose: () => void; readHref: string };
+type Props = { family: Family; question: Question; story: Story; start: number; auto: boolean; onClose: () => void; readHref: string };
 
-export function RecordPlayer({ family, question, story, start, onClose, readHref }: Props) {
+export function RecordPlayer({ family, question, story, start, auto, onClose, readHref }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const lines = useRef<HTMLOListElement>(null);
@@ -292,7 +292,8 @@ export function RecordPlayer({ family, question, story, start, onClose, readHref
           (light.material as Three.MeshBasicMaterial).color.set(rate > 0.4 ? "#ffb14d" : "#5a2a18");
         },
       };
-    }, () => { el.dataset.flat = "1"; setFlat(true); });
+    }, () => { el.dataset.flat = "1"; setFlat(true); if (going && !begun) begin(); });
+    if (auto) press.current();
 
     const point = (e: PointerEvent) => {
       const box = el.getBoundingClientRect();
@@ -308,7 +309,7 @@ export function RecordPlayer({ family, question, story, start, onClose, readHref
       el.removeEventListener("pointermove", over);
       el.removeEventListener("click", click as EventListener);
     };
-  }, [question, story, start, teller]);
+  }, [question, story, start, auto, teller]);
 
   const jump = (to: number) => {
     if (!landed) { if (!placed) press.current(); return; }

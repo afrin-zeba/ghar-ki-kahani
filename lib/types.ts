@@ -62,6 +62,7 @@ export type Family = {
   id: string;
   name: string;
   meId?: string;
+  joined?: string[]; // people with an account. Missing on the sample family, which cannot be changed
   people: Person[];
   relationships: Relationship[];
   stories: Story[];
