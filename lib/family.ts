@@ -5,7 +5,7 @@ import { families } from "./fixtures";
 import { getUser, supabase } from "./supabase";
 import { LANGUAGES, plan, questions, weekOf, type Ask } from "./questions";
 import { words } from "./question-words";
-import type { Family, Person, Question, Story } from "./types";
+import type { Family, Message, Person, Question, Story } from "./types";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const COLOURS = families.saxena.people.map((p) => p.label);
@@ -27,6 +27,7 @@ const toStory = (r: StoryRow, today: string, mine: boolean): Story => {
     id: r.id,
     questionId: r.question_id,
     speakerId: r.person_id,
+    at: r.created_at,
     title: r.title,
     summary: r.summary,
     status: r.status === "ready" ? "ready" : r.status === "failed" ? (r.silent ? "silent" : "failed") : r.waits_on === today ? "waiting" : "processing",
@@ -117,9 +118,44 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
     stories,
     questions: line.map((a, i) => show(a.id, !i ? "This week" : a.week === week ? "Earlier this week" : new Date(a.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }))),
     unasked: next.map((id) => show(id)),
-    messages: [], // 006
+    messages: [], // only the chat page loads them, with openChat
   };
 });
+
+const PAGE = 100;
+/** The newest messages, or those from a moment on and a page before it, with the ready stories told between them. */
+export async function openChat(family: Family, from: string) {
+  const db = await supabase();
+  // Asked first, so that whatever arrives while the rest loads still counts as news.
+  const news = await db.rpc("chat_news", { family: family.id });
+  if (news.error) throw new Error(news.error.message);
+  const list = () => db.from("messages").select("id, person_id, at, text, bytes, question_id").eq("family_id", family.id);
+  const start = Number.isNaN(Date.parse(from)) ? undefined : from;
+  const older = await (start ? list().lt("at", start) : list()).order("at", { ascending: false }).limit(PAGE + 1);
+  if (older.error) throw new Error(older.error.message);
+  const rows = older.data.slice(0, PAGE).reverse();
+  for (let n = 0; start; n += 1000) { // Supabase hands out at most 1,000 rows at a time
+    const { data, error } = await list().gte("at", start).order("at").range(n, n + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  const more = older.data.length > PAGE;
+  const notes = rows.filter((r) => r.bytes).map((r) => `${family.id}/${r.id}`);
+  const links = notes.length ? await db.storage.from("notes").createSignedUrls(notes, 3600) : { data: [], error: null };
+  if (links.error) throw new Error(links.error.message);
+  const audio = new Map(links.data.map((l) => [l.path, l.signedUrl]));
+  const name = (id: string) => (id === family.meId ? "You" : family.people.find((p) => p.id === id)!.familyName);
+  const title = (id: string) => [...family.questions, ...family.unasked].find((q) => q.id === id)?.title ?? "another one";
+  const messages: Message[] = [
+    ...rows.map((r) => ({
+      id: r.id, fromId: r.person_id, at: r.at, audio: r.bytes ? audio.get(`${family.id}/${r.id}`) ?? "" : undefined, notice: !!r.question_id,
+      text: r.question_id ? `${name(r.person_id)} changed this week’s question to “${title(r.question_id)}”` : r.text ?? undefined,
+    })),
+    ...family.stories.filter((s) => s.status === "ready" && (!more || s.at! >= rows[0].at)).map((s) => ({ id: s.id, fromId: s.speakerId, at: s.at!, storyId: s.id })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  return { messages, version: news.data.version as string, full: news.data.full as boolean, earlier: more ? (rows[0].at as string) : undefined };
+}
 
 /** The family someone lands in when they come back. Shortcut: the newest; add a choice if people join several. */
 export async function myFamily(): Promise<string | undefined> {

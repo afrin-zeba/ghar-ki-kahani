@@ -53,7 +53,7 @@ try{
  await a.go(fam+"/tree");ok("Ann sees the edit",await a.has("Dadiji"));
  await a.click("Papa");await a.has("Suresh");await a.click("Edit");await wait(300);ok("joined person has no Remove",!(await a.js("[...document.querySelectorAll('button')].some(x=>x.innerText==='Remove')")));await a.shot("edit");
  await a.go(fam+"/tree");await a.click("Bua");await a.has("Bua ji");await a.click("Edit");await a.click("Remove");ok("removed",await a.until("location.pathname.endsWith('/tree')&&document.querySelectorAll('li').length===7"),await a.js("location.pathname+document.querySelectorAll('li').length"));ok("asked first",a.dialogs.some(d=>d.includes("Bua")));
- await b.go(fam+"/chat");ok("chat says not saved",await b.has("still being built"));await b.shot("chat-phone");await b.go(fam+"/record");ok("record says where it goes",await b.has("Sent to Sarvam AI"));await b.shot("record-phone");
+ await b.go(fam+"/chat");ok("chat is ready",await b.has("It is quiet in here")&&!(await b.js("document.body.innerText")).includes("still being built"));await b.shot("chat-phone");await b.go(fam+"/record");ok("record says where it goes",await b.has("Sent to Sarvam AI"));await b.shot("record-phone");
  await b.go("/start");ok("returning goes to family",await b.until(`location.pathname==='${fam}'`));await b.go(link);ok("old invite goes to family",await b.until(`location.pathname==='${fam}'`));
  await fetch(F+"/expire");await c.go(link);ok("expired link",await c.has("This invite has ended"));
  // session renewal

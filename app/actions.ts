@@ -22,6 +22,11 @@ const REFUSED: Record<string, string> = {
   family_full: "Your family’s space for recordings is full. Delete a story you no longer need, or save this one to your device.",
   app_full: "There is no room for new recordings right now. Save this one to your device and try again another day.",
   not_yours: "Only the person who recorded or told this story can delete it.",
+  not_sender: "Only the person who sent this can delete it.",
+  many_messages: "Your family has sent 500 messages today, which is the most for one day. Try again tomorrow.",
+  many_notes: "Your family has sent 50 voice notes today, which is the most for one day. Write instead, or try again tomorrow.",
+  notes_full: "Your family’s space for voice notes is full. Delete an old one, then try again.",
+  notes_app_full: "There is no room for new voice notes right now. Write instead, or try again another day.",
   not_ready: "This story is still being written down. Try again when it is ready.",
   no_more_tries: "This recording cannot be written down. You can still listen to it.",
   audio_left: "The recording could not be deleted, so nothing was removed. Try again in a minute.",
@@ -131,6 +136,37 @@ export async function swapQuestion(familyId: string, question: string): Promise<
   if (!(await getUser())) return SIGN_IN;
   if (!questions.some((q) => q.id === question)) return WENT_WRONG;
   const { error } = await (await supabase()).rpc("swap_question", { family: familyId, question });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function sendMessage(familyId: string, id: string, words: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const { error } = await (await supabase()).rpc("send_message", { family: familyId, message: id, words: text(words, 2000) });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Makes room for a voice note and gives the browser an address to send it to, or none when it has already arrived. */
+export async function startNote(familyId: string, id: string, seconds: number, bytes: number): Promise<Result & { url?: string }> {
+  if (!(await getUser())) return SIGN_IN;
+  const db = await supabase();
+  const { data: here, error } = await db.rpc("start_note", { family: familyId, message: id, length: Math.round(seconds), size: bytes });
+  if (error) return refusal(error);
+  if (here) return {};
+  const place = await db.storage.from("notes").createSignedUploadUrl(`${familyId}/${id}`);
+  return place.error ? refusal(place.error) : { url: place.data.signedUrl };
+}
+
+export async function deleteMessage(familyId: string, id: string, spoken: boolean): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const db = await supabase();
+  // Audio first. If the database refuses, or this fails, delete_message keeps the note so it can be tried again.
+  const { error: kept } = spoken ? await db.storage.from("notes").remove([`${familyId}/${id}`]) : { error: null };
+  if (kept) return refusal(kept);
+  const { error } = await db.rpc("delete_message", { family: familyId, message: id });
   if (error) return refusal(error);
   revalidatePath("/", "layout");
   return {};

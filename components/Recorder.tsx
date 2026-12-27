@@ -7,11 +7,12 @@ import { startStory } from "@/app/actions";
 import type { Family } from "@/lib/types";
 import { Asked } from "./Asked";
 import { People } from "./People";
+import { upload } from "./upload";
+import { clock, useMic } from "./useMic";
 import { useWeek } from "./Week";
 import styles from "./Recorder.module.css";
 
 const LIMIT = 20 * 60, LARGEST = 25 * 1024 * 1024;
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 const ending = (type: string) => (/webm/.test(type) ? ".webm" : /ogg|opus/.test(type) ? ".ogg" : /mpeg/.test(type) ? ".mp3" : /wav/.test(type) ? ".wav" : ".m4a");
 
@@ -25,30 +26,12 @@ const lengthOf = (file: Blob) => new Promise<number | undefined>((done) => {
   probe.src = url;
 });
 
-/** Straight to private storage: a recording is too large to pass through the website. */
-const upload = (url: string, audio: Blob, progress: (percent: number) => void, expired: () => void) => new Promise<void>((done, fail) => {
-  const x = new XMLHttpRequest();
-  x.open("PUT", url);
-  // Some phones give a voice note no type. The storage takes audio only.
-  x.setRequestHeader("content-type", audio.type.startsWith("audio/") ? audio.type.split(";")[0] : "audio/ogg");
-  x.setRequestHeader("cache-control", "max-age=0"); // so a deleted recording is not served from a cache
-  x.upload.onprogress = (e) => progress(Math.round((e.loaded / e.total) * 100));
-  x.onload = () => {
-    if (x.status < 300 || /Duplicate|already exists/.test(x.responseText)) return done(); // it had arrived the first time
-    expired();
-    fail(new Error(String(x.status)));
-  };
-  x.onerror = () => fail(new Error("offline"));
-  x.send(audio);
-});
-
 export function Recorder({ family, questionId, startWith }: { family: Family; questionId?: string; startWith?: string }) {
   const { asked, unasked } = useWeek(family);
   // Chosen once: a swap while someone records must not change what they are answering.
   const [question] = useState(() => [...asked, ...unasked].find((q) => q.id === questionId) ?? asked.at(0));
   const [who, setWho] = useState(startWith);
   const [agreed, setAgreed] = useState(false);
-  const [state, setState] = useState<"idle" | "asking" | "recording">("idle");
   const [seconds, setSeconds] = useState(0);
   const [clip, setClip] = useState("");
   const [audio, setAudio] = useState<Blob>();
@@ -59,13 +42,9 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
   const [problem, setProblem] = useState("");
   const [kept, setKept] = useState(false);
   const orb = useRef<HTMLButtonElement>(null);
-  const finish = useRef(() => {});
-  const gone = useRef(false);
+  const mic = useMic(LIMIT, (sound, length) => take(sound, length), (level) => (level === undefined ? orb.current?.style.removeProperty("--level") : orb.current?.style.setProperty("--level", level.toFixed(3))));
+  const { state } = mic;
 
-  useEffect(() => {
-    gone.current = false;
-    return () => { gone.current = true; finish.current(); };
-  }, []);
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip); }, [clip]);
 
   const real = !!family.joined;
@@ -114,63 +93,6 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
 
   const speaker = family.people.find((p) => p.id === who && !p.deathYear);
   const ready = !!speaker && agreed;
-
-  const record = async () => {
-    setProblem("");
-    setState("asking");
-    let mic: MediaStream;
-    try {
-      mic = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) {
-      const name = (e as Error).name;
-      setState("idle");
-      setProblem(name === "NotAllowedError" ? "The microphone is blocked. Allow it in your browser’s site settings, then try again. You can also choose an audio file below."
-        : name === "NotFoundError" ? "No microphone was found. Connect one, or choose an audio file below."
-        : "The microphone could not start. Close other apps that use it and try again, or choose an audio file below.");
-      return;
-    }
-    if (gone.current) return mic.getTracks().forEach((t) => t.stop());
-
-    const type = ["audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
-    const recorder = new MediaRecorder(mic, type ? { mimeType: type, audioBitsPerSecond: 32_000 } : undefined);
-    const parts: Blob[] = [];
-    const context = new AudioContext();
-    const meter = context.createAnalyser();
-    meter.fftSize = 512;
-    context.createMediaStreamSource(mic).connect(meter);
-    const wave = new Float32Array(meter.fftSize);
-    const began = performance.now();
-    let level = 0, frame = 0;
-    const tick = () => {
-      meter.getFloatTimeDomainData(wave);
-      const loud = Math.min(1, Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length) * 7);
-      level += (loud - level) * (loud > level ? 0.35 : 0.08);
-      orb.current?.style.setProperty("--level", level.toFixed(3));
-      frame = requestAnimationFrame(tick);
-    };
-    // A timer, not the animation frame, so the limit also holds in a background tab.
-    const timer = setInterval(() => {
-      const s = Math.floor((performance.now() - began) / 1000);
-      setSeconds(s);
-      if (s >= LIMIT) finish.current();
-    }, 250);
-    finish.current = () => { if (recorder.state !== "inactive") recorder.stop(); };
-    recorder.ondataavailable = (e) => parts.push(e.data);
-    recorder.onstop = () => {
-      cancelAnimationFrame(frame);
-      clearInterval(timer);
-      mic.getTracks().forEach((t) => t.stop());
-      context.close();
-      orb.current?.style.removeProperty("--level");
-      if (gone.current) return;
-      take(new Blob(parts, { type: recorder.mimeType }), (performance.now() - began) / 1000);
-      setState("idle");
-    };
-    setSeconds(0);
-    recorder.start(1000);
-    setState("recording");
-    tick();
-  };
 
   const again = () => {
     if (unsaved && !confirm("Record again? This recording will be lost.")) return;
@@ -227,10 +149,10 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
             </fieldset>
             <div className={styles.booth}>
               <button ref={orb} type="button" className={styles.orb} data-live={state === "recording" || undefined} disabled={!ready || state === "asking"}
-                aria-label={state === "recording" ? "Stop recording" : "Start recording"} onClick={() => (state === "recording" ? finish.current() : record())}><i /></button>
-              <p className={styles.time}>{state === "recording" ? clock(seconds) : state === "asking" ? "Allow the microphone to begin" : ready ? `Tap when ${speaker.familyName} is ready` : !speaker ? "Choose who is speaking" : "Confirm that everyone has agreed"}</p>
-              {state === "recording" && seconds >= LIMIT - 60 && <p role="status">Recording stops at 20 minutes.</p>}
-              {problem && <p role="alert" className={styles.problem}>{problem}</p>}
+                aria-label={state === "recording" ? "Stop recording" : "Start recording"} onClick={() => (state === "recording" ? mic.stop() : (setProblem(""), mic.record()))}><i /></button>
+              <p className={styles.time}>{state === "recording" ? clock(mic.seconds) : state === "asking" ? "Allow the microphone to begin" : ready ? `Tap when ${speaker.familyName} is ready` : !speaker ? "Choose who is speaking" : "Confirm that everyone has agreed"}</p>
+              {state === "recording" && mic.seconds >= LIMIT - 60 && <p role="status">Recording stops at 20 minutes.</p>}
+              {(problem || mic.problem) && <p role="alert" className={styles.problem}>{problem || `${mic.problem} You can also choose an audio file below.`}</p>}
               {state === "idle" && (
                 <label className={styles.file} data-off={!ready || undefined}>
                   Or choose an audio file, like a WhatsApp voice note

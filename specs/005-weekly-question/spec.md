@@ -74,7 +74,7 @@ No new screens, and the look does not change.
 
 No box is ticked until it works with the real Supabase project and the live site.
 
-- **Database:** the privacy test passes on a throwaway Postgres, all 44 lines.
+- **Database:** the privacy test passes on a throwaway Postgres, all lines.
 - **A1 to A6, A10 and A11** passed in Chrome with two pretend people, against the stand-in for Supabase: `scripts/journeys/questions.mjs`. By keyboard, only the swap was tried.
 - **A7:** Hindi and English pass. **The other 10 languages are not translated yet,** and those families see English until `scripts/translate-questions.ts` is run with a Sarvam key. The script and the screens were tried with stand-in text, and the journey fails on this one line until the real translations are in.
 - **A8:** nobody has read any translation yet.

@@ -118,7 +118,7 @@ function Invite({ family }: { family: Family }) {
     <>
       <h1>Bring everyone in</h1>
       <p>Send this link to your family. They open it, choose who they are, and join.</p>
-      <p className="muted">Anyone who has the link can join, so share it only with family.</p>
+      <p className="muted">Anyone who has the link can join, so share it only with family. People who join can read the whole chat, from the start.</p>
       <button type="button" className="btn" disabled={busy} onClick={copy}>{busy ? "Making the link" : "Copy invite link"}</button>
       <p role="status" className={styles.copied}>{error || copied}</p>
       <Link className="btn quiet" href={`/f/${family.id}`}>Go to the first question</Link>

@@ -36,6 +36,7 @@ export type Story = {
   id: string;
   questionId: string;
   speakerId: string;
+  at?: string; // when it was recorded. Missing in the sample
   title: string;
   summary: string;
   status: "ready" | "processing" | "waiting" | "silent" | "failed"; // waiting: until tomorrow, a daily limit was reached
@@ -62,7 +63,8 @@ export type Question = {
 export type Message = {
   id: string;
   fromId: string;
-  time: string;
+  time?: string; // ready-made, in the sample
+  at?: string; // shown in the time zone of whoever reads it
   text?: string;
   audio?: string;
   storyId?: string;

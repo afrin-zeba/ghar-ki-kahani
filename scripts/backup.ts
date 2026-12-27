@@ -13,9 +13,9 @@ const keep = (name: string, rows: unknown[]) => { writeFileSync(join(folder, `${
 
 const ORDER: Record<string, string[]> = {
   families: ["id"], people: ["id"], relationships: ["family_id", "from_id", "to_id"], members: ["family_id", "user_id"], invites: ["token"],
-  stories: ["id"], segments: ["story_id", "n"], events: ["story_id", "n"], usage: ["day", "family_id"], questions: ["family_id", "week", "question_id"],
+  stories: ["id"], segments: ["story_id", "n"], events: ["story_id", "n"], usage: ["day", "family_id"], questions: ["family_id", "week", "question_id"], messages: ["family_id", "id"],
 };
-let stories: { id: string; family_id: string; status: string }[] = [];
+const sounds: [folder: string, path: string, id: string][] = [];
 for (const [table, by] of Object.entries(ORDER)) {
   const rows: any[] = [];
   for (;;) { // Supabase hands out at most 1,000 rows at a time
@@ -28,7 +28,8 @@ for (const [table, by] of Object.entries(ORDER)) {
     if (!data.length) throw new Error(`${table}: got ${rows.length} of ${count} rows`);
   }
   keep(table, rows);
-  if (table === "stories") stories = rows;
+  if (table === "stories") sounds.push(...rows.filter((s) => s.status !== "uploading").map((s) => ["stories", `${s.family_id}/${s.id}`, s.id] as [string, string, string]));
+  if (table === "messages") sounds.push(...rows.filter((m) => m.bytes && m.arrived).map((m) => ["notes", `${m.family_id}/${m.id}`, m.id] as [string, string, string]));
 }
 
 const users: unknown[] = [];
@@ -41,10 +42,10 @@ for (let page = 1; ; page++) {
 keep("accounts", users);
 
 let saved = 0, missing = 0;
-for (const s of stories.filter((s) => s.status !== "uploading")) {
-  const { data, error } = await db.storage.from("stories").download(`${s.family_id}/${s.id}`);
-  if (error) { missing++; console.error(`recording ${s.id}: ${error.message}`); continue; }
-  writeFileSync(join(folder, "audio", s.id), Buffer.from(await data.arrayBuffer()));
+for (const [bucket, path, id] of sounds) {
+  const { data, error } = await db.storage.from(bucket).download(path);
+  if (error) { missing++; console.error(`recording ${id}: ${error.message}`); continue; }
+  writeFileSync(join(folder, "audio", id), Buffer.from(await data.arrayBuffer()));
   saved++;
 }
 console.log(`recordings: ${saved}\nSaved in ${folder}`);

@@ -1,6 +1,6 @@
 # 006: family chat
 
-**Status: approved 27 Dec 2026.** Not built yet. Build after 005, because a swapped question shows up here.
+**Status: approved and built 27 Dec 2026.** Waiting for the owner to see the microphone and Delete, the database step, and a try on the live site and real phones.
 
 The family talks beside its stories. Messages and voice notes are saved, and everyone sees them. Today a real family's chat forgets everything when the page closes.
 
@@ -59,11 +59,11 @@ Existing screens keep their look. These are the changes:
 ## How it is built
 
 - **No new dependency.**
-- `supabase/chat.sql`: table `messages` (family, who sent it, when, and one of: words, a voice note, or a changed question); a private audio folder `notes`; access rules; functions to send, to mark a note as arrived, and to delete. It also replaces 005's swap function, so a swap leaves its line in the chat in the same step.
+- `supabase/chat.sql`: table `messages` (family, who sent it, when, and one of: words, a voice note, or a changed question); a private audio folder `notes`; access rules; functions to send, to make room for a note, to ask for news, and to delete. Asking for news also marks a note as arrived once its audio is in storage, so a connection lost at that moment loses nothing. It also replaces 005's swap function, so a swap leaves its line in the chat in the same step.
 - **Stories are not stored as messages.** The chat adds each ready story to the list by its date.
 - `supabase/privacy-test.sql`: gains messages and notes.
 - `lib/family.ts`: loads the messages. Only the chat page needs them, so other pages should not pay for them.
-- `app/f/[familyId]/news/route.ts`: answers whether anything changed. A route, not a server action, because actions wait in line behind each other. The page refreshes only when something did.
+- `app/f/[familyId]/news/route.ts`: answers with a short code that changes when anything in the chat does. A route, not a server action, because actions wait in line behind each other. The page refreshes only when something did.
 - `components/Chat.tsx`: real sending, failure, delete and voice notes. The upload and the microphone code in `components/Recorder.tsx` are shared, not copied.
 - `app/actions.ts`: every write. Deleting a note removes the audio first, then the row, as `deleteStory` does.
 - `scripts/backup.ts`: also copies `messages` and the notes' audio. (`questions` was added with 005.)
@@ -86,6 +86,16 @@ Existing screens keep their look. These are the changes:
 - [ ] A14. Every changed screen fits at 375px and 1280px, and works by keyboard. New messages are announced to screen readers
 - [ ] A15. A note recorded on a real iPhone plays on a real Android, and the other way round
 - [ ] A16. It works on the live site. An hour with chat open is measured in Netlify credits and written here
+
+## Checked so far, 27 Dec 2026
+
+No box is ticked until it works with the real Supabase project and the live site.
+
+- **Database (A4, A11):** the privacy test passes on a throwaway Postgres, all 64 lines.
+- **A1 to A10, A12 and A14 (fit)** passed in Chrome with two pretend people, against the stand-in for Supabase: `scripts/journeys/chat.mjs`. By keyboard, only the voice note's buttons and the question swap were tried.
+- **A13** was tried against a pretend server only.
+- **Still open:** real phones (A15), the live site and its Netlify credits (A16), and a real backup. An open chat asks 720 times an hour, so measure this before the pilot.
+- A message that was not sent is kept only while the page is open.
 
 ## Risks
 

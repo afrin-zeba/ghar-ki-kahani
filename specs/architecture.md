@@ -53,7 +53,7 @@ Netlify stops ordinary requests after 30 seconds, so each step is kept short, an
 
 ## Data model
 
-`supabase/setup.sql` holds the first group, `supabase/stories.sql` the stories and `supabase/questions.sql` the weekly questions:
+`supabase/setup.sql` holds the first group, `supabase/stories.sql` the stories `supabase/questions.sql` the weekly questions and `supabase/chat.sql` the chat:
 
 - `families` (name, language), `members` (user, family, linked person), `invites` (token, expiry)
 - `people`: tree cards, separate from accounts, so babies, elders and late grandparents can exist without logging in
@@ -61,6 +61,7 @@ Netlify stops ordinary requests after 30 seconds, so each step is kept short, an
 - `questions` (family, week, question id from the fixed list, when asked, whether it is that week's current one), one current per family and week. The text lives in the code.
 - `stories` (question, teller, recorder, consent time, language, title, summary, status, tries, claimed at)
 - `segments` (voice label, person, start, end, original text, English text)
+- `messages` (family, who sent it, when, and one of: words, a voice note, or a changed question). Ready stories are added to the chat when it is shown, not stored in it.
 - `events` (title, date as spoken, place, segment), `usage` (seconds sent to Sarvam per family per day)
 
 **Access:** every table carries `family_id`, and row-level security lets members read only their own family. Foreign keys include `family_id`, so rows cannot point across families. The same rules cover writes and the audio folder, so the website never holds the all-powerful Supabase key. Creating a family and accepting an invite run as small database functions, because the person is not a member yet. Audio is private and served with signed URLs that expire.
