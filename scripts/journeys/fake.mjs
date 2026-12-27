@@ -18,14 +18,14 @@ http.createServer(async(q,r)=>{const url=new URL(q.url,"http://x");const bits=[]
  const as=fn=>(queue=queue.then(()=>db.transaction(async t=>{await t.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims??{role:"anon"})]);await t.exec(`set local role ${claims?"authenticated":"anon"}`);return fn(t)})).then(v=>({v}),e=>({e})));
  const files=globalThis.files??={};
  if(p.startsWith("/storage/v1/object/")){const rest=p.slice(19);
-  if(rest.startsWith("upload/sign/stories/")){const n=rest.slice(20);
-   if(q.method==="POST"){const x=await as(async t=>{await t.query("savepoint a");await t.query("insert into storage.objects(bucket_id,name) values('stories',$1)",[n]);await t.query("rollback to a")});return x.e?out(400,{statusCode:"403",message:x.e.message}):out(200,{url:`/object/upload/sign/stories/${n}?token=t`})}
+  const bucket=/(^|\/)notes(\/|$)/.test(rest)?"notes":"stories";if(rest.startsWith("upload/sign/")){const n=rest.slice(13+bucket.length);
+   if(q.method==="POST"){const x=await as(async t=>{await t.query("savepoint a");await t.query("insert into storage.objects(bucket_id,name) values($2,$1)",[n,bucket]);await t.query("rollback to a")});return x.e?out(400,{statusCode:"403",message:x.e.message}):out(200,{url:`/object/upload/sign/${bucket}/${n}?token=t`})}
    if(globalThis.mode==="upload500"){r.writeHead(500,cors);return r.end("{}")}
    if(files[n]){r.writeHead(400,cors);return r.end('{"statusCode":"409","error":"Duplicate"}')}
-   files[n]={raw,type:q.headers["content-type"]};await db.query("insert into storage.objects(bucket_id,name,metadata) values('stories',$1,$2)",[n,JSON.stringify({size:raw.length})]);r.writeHead(200,cors);return r.end('{"Key":"x"}')}
-  if(rest==="sign/stories"){const x=await as(async t=>(await t.query("select name from storage.objects")).rows.map(o=>o.name));return out(200,j.paths.map(n=>x.v?.includes(n)?{path:n,signedURL:`/object/sign/stories/${n}?token=t`,error:null}:{path:n,signedURL:null,error:"no"}))}
+   files[n]={raw,type:q.headers["content-type"]};await db.query("insert into storage.objects(bucket_id,name,metadata) values($3,$1,$2)",[n,JSON.stringify({size:raw.length}),bucket]);r.writeHead(200,cors);return r.end('{"Key":"x"}')}
+  if(rest==="sign/"+bucket&&j.paths){const x=await as(async t=>(await t.query("select name from storage.objects")).rows.map(o=>o.name));return out(200,j.paths.map(n=>x.v?.includes(n)?{path:n,signedURL:`/object/sign/${bucket}/${n}?token=t`,error:null}:{path:n,signedURL:null,error:"no"}))}
   if(q.method==="DELETE"){const x=await as(async t=>(await t.query("delete from storage.objects where name=any($1) returning name",[j.prefixes])).rows);if(x.e)return out(400,{message:x.e.message});for(const o of x.v)delete files[o.name];return out(200,x.v)}
-  const n=rest.replace(/^(sign\/|authenticated\/)?stories\//,"");if(!rest.startsWith("sign/")){const x=await as(async t=>(await t.query("select 1 from storage.objects where name=$1",[n])).rows.length);if(!x.v)return out(400,{message:"not found"})}
+  const n=rest.replace(/^(sign\/|authenticated\/)?(stories|notes)\//,"");if(!rest.startsWith("sign/")){const x=await as(async t=>(await t.query("select 1 from storage.objects where name=$1",[n])).rows.length);if(!x.v)return out(400,{message:"not found"})}
   const f=files[n];if(!f)return out(400,{message:"not found"});const m=/bytes=(\d+)-(\d*)/.exec(q.headers.range??"");if(m){const a=+m[1],b=m[2]?+m[2]:f.raw.length-1;r.writeHead(206,{...cors,"content-type":f.type,"content-range":`bytes ${a}-${b}/${f.raw.length}`,"accept-ranges":"bytes","content-length":b-a+1});return r.end(f.raw.subarray(a,b+1))}r.writeHead(200,{...cors,"content-type":f.type,"content-length":f.raw.length,"accept-ranges":"bytes"});return r.end(f.raw)}
  if(p.startsWith("/sarvam/")){const c=globalThis.calls??={};const k=p.slice(8).replace(/job-\d+/,"ID");c[k]=(c[k]??0)+1;const m=globalThis.mode;
   if(k==="speech-to-text/job/v1"){globalThis.job=(globalThis.job??0)+1;return out(200,{job_id:"job-"+globalThis.job})}
@@ -40,8 +40,8 @@ http.createServer(async(q,r)=>{const url=new URL(q.url,"http://x");const bits=[]
  if(p.startsWith("/rest/v1/")){queue=queue.then(async()=>{try{const res=await db.transaction(async t=>{await t.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims??{role:"anon"})]);await t.exec(`set local role ${claims?"authenticated":"anon"}`);
    const name=p.slice(9);const v=[];
    if(name.startsWith("rpc/")){const a=Object.keys(j);const x=await t.query(`select public.${name.slice(4)}(${a.map((k,i)=>`${k} => $${i+1}`).join()}) as v`,a.map(k=>typeof j[k]==="object"?JSON.stringify(j[k]):j[k]));return x.rows[0].v===""?null:x.rows[0].v}
-   const w=[...url.searchParams].filter(([,x])=>x.startsWith("eq.")).map(([k,x])=>{v.push(x.slice(3));return `${k}=$${v.length}`}).join(" and ");const sel=url.searchParams.get("select")??"*";const o=url.searchParams.get("order");
-   if(q.method==="GET")return(await t.query(`select ${sel} from ${name} where ${w}${o?` order by ${o.replace("."," ")}`:""}`,v)).rows;
+   const w=[...url.searchParams].map(([k,x])=>[k,/^(eq|lt|gte)\.(.*)$/.exec(x)]).filter(([,m])=>m).map(([k,m])=>{v.push(m[2]);return `${k}${{eq:"=",lt:"<",gte:">="}[m[1]]}$${v.length}`}).join(" and ");const sel=url.searchParams.get("select")??"*";const o=url.searchParams.get("order"),lim=url.searchParams.get("limit"),off=url.searchParams.get("offset");
+   if(q.method==="GET")return(await t.query(`select ${sel} from ${name} where ${w}${o?` order by ${o.replace("."," ")}`:""}${lim?` limit ${+lim}`:""}${off?` offset ${+off}`:""}`,v)).rows;
    if(q.method==="PATCH"){const set=Object.keys(j).map(k=>{v.push(j[k]);return `${k}=$${v.length}`}).join();return(await t.query(`update ${name} set ${set} where ${w} returning ${sel}`,v)).rows}
    if(q.method==="DELETE"){await t.query(`delete from ${name} where ${w}`,v);return}});
   if((q.headers.accept??"").includes("pgrst.object")){return res.length?out(200,res[0]):out(406,{code:"PGRST116",message:"0 rows",details:"The result contains 0 rows"})}

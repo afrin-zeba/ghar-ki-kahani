@@ -7,8 +7,8 @@ create table auth.users(id uuid primary key, email text);
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
 create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
 alter default privileges in schema public grant all on tables to anon, authenticated; alter default privileges in schema public grant execute on functions to anon, authenticated;`);
-await db.exec(process.env.SETUP?readFileSync(process.env.SETUP,"utf8"):readFileSync(R+"setup.sql","utf8"));await db.exec(readFileSync(R+"stories.sql","utf8")); return db}
+await db.exec(process.env.SETUP?readFileSync(process.env.SETUP,"utf8"):readFileSync(R+"setup.sql","utf8"));for(const f of ["stories","questions","chat"])await db.exec(readFileSync(R+f+".sql","utf8")); return db}
 if(process.argv[1]?.endsWith("db.mjs")){const db=await open();const r=await db.exec(readFileSync(R+"privacy-test.sql","utf8"));for(const x of r.at(-1).rows)console.log(x.result);
 console.log("left behind:",(await db.query("select (select count(*) from auth.users)+(select count(*) from families)+(select count(*) from storage.objects) n")).rows[0].n);
 // Does the test notice a broken rule?
-await db.exec('alter table people disable row level security;alter table stories disable row level security;alter table storage.objects disable row level security');console.log("with people unprotected:",(await db.exec(readFileSync(R+"privacy-test.sql","utf8"))).at(-1).rows.filter(x=>x.result.startsWith("FAIL")).map(x=>x.result))}
+await db.exec('alter table people disable row level security;alter table stories disable row level security;alter table questions disable row level security;alter table messages disable row level security;alter table storage.objects disable row level security');console.log("with people unprotected:",(await db.exec(readFileSync(R+"privacy-test.sql","utf8"))).at(-1).rows.filter(x=>x.result.startsWith("FAIL")).map(x=>x.result))}

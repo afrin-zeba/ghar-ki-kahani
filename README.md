@@ -6,18 +6,18 @@ Families living apart repeat the same small talk while their parents' and grandp
 
 ![The home page, with a printed matchbox label of a radio](docs/screenshots/home.jpg)
 
-> **Status:** early. Families can sign in, build their tree and invite each other. A recording becomes a saved story in its own language and in English. Transcription has been tested only on computer voices so far. Weekly questions and chat are a preview: nothing you write there is saved.
+> **Status:** early. Families can sign in, build their tree and invite each other. A recording becomes a saved story in its own language and in English. Transcription has been tested only on computer voices so far. Each family gets its own question every week. The family chat saves messages and voice notes.
 
 ## Features
 
 | Feature | Screens | Working for real families |
 |---|---|---|
-| A question every week, which anyone in the family can swap | Ready | Planned |
+| A question every week, which anyone in the family can swap | Ready | Built, in 12 languages; 10 are machine translations nobody has checked yet |
 | Recording by voice, once everyone has agreed to it | Ready | Built |
 | Stories in the original language and in English, always linked to the voice | Ready | Built, tested on computer voices |
 | Sign-in by email code, and invites by link | Ready | Built |
 | A family tree, including people who will never sign in | Ready | Built |
-| Family chat with voice notes | Ready | Planned |
+| Family chat with voice notes | Ready | Built, not yet tried on real phones |
 | Timeline, and search by meaning | Planned | Planned |
 | A digital book of stories at the end of the year | Planned | Planned |
 

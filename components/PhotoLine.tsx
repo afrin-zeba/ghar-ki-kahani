@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type * as Three from "three";
 import { calm, plasterTexture, runStage, woodTexture, type THREE } from "@/lib/stage";
 import type { Family } from "@/lib/types";
@@ -69,7 +69,9 @@ function printTexture(three: THREE, src: string, sharpness: number) {
 }
 
 export function PhotoLine({ family }: { family: Family }) {
-  const { asked: questions } = useWeek();
+  const { asked } = useWeek(family);
+  // The same array while nothing changed, or every refresh of the page would hang the line again.
+  const questions = useMemo(() => asked, [asked.map((q) => q.id + q.week).join()]);
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const move = useRef({ go: (_: number) => {}, open: (_: number) => {} });

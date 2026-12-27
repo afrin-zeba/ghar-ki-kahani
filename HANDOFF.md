@@ -12,13 +12,13 @@ Written 27 Dec 2026, for the person taking over and their Claude. Read this firs
 | 002 | Sarvam test script | Works on computer voices. Real family recordings: the owner said **not yet** |
 | 003 | Families and sign-in | Live |
 | 004 | Recording to story | Live. First real story saved |
-| **005** | **Weekly question** | **Spec approved. Next to build** |
-| **006** | **Family chat** | **Spec approved. Build after 005** |
+| **005** | **Weekly question** | **Built, not live. Needs the translations read and the SQL step** |
+| **006** | **Family chat** | **Built, not live. Needs the owner's look, the SQL step and real phones** |
 | 007, 008 | Timeline and search, year-end book | No spec. Not part of this handoff |
 
 - Live site: https://ghar-ki-kahani.netlify.app. Code: https://github.com/afrin-zeba/ghar-ki-kahani, branch `main`.
 - The owner approved both specs on 27 Dec 2026, including the owner decisions listed in each. If building shows one must change, ask the owner first.
-- Nothing has been coded for 005 or 006.
+- 005 and 006 are both built on the branch `feature/spec005`. What is still open is in each spec under "Checked so far".
 
 **What it is:** one question a week for a family living apart. Someone answers by voice in their own language, and it becomes a story the family can hear and read. It is also the owner's entry for Sarvam's year-end hackathon. Ask the owner for the deadline; it decides what matters most.
 
@@ -39,7 +39,7 @@ Open http://localhost:3000 and choose "Look around a sample family". That works 
 **You can build and test nearly everything without any account,** using the pretend services in "Testing" below. To try it for real, use **your own** accounts, never the live ones, because the live database holds real families:
 
 1. Your own free Supabase project. Follow "Before building" in [specs/003-families/spec.md](specs/003-families/spec.md).
-2. In its SQL editor, run `supabase/setup.sql`, then `supabase/stories.sql`, then `supabase/privacy-test.sql`. All 36 lines must say PASS.
+2. In its SQL editor, run `supabase/setup.sql`, then `supabase/stories.sql`, then `supabase/questions.sql`, then `supabase/chat.sql`, then `supabase/privacy-test.sql`. All 64 lines must say PASS.
 3. Your own Sarvam key. Set **No retention** first, under Settings > Workspace > Data policy.
 4. Copy `.env.example` to `.env.local` and fill it in yourself. Never paste a key into a chat, and never commit it.
 
@@ -92,9 +92,9 @@ Read [specs/architecture.md](specs/architecture.md), then these:
 | `app/actions.ts` | Every write. `REFUSED` turns the database's refusals into words |
 | `supabase/*.sql` | Tables, access rules and functions. Files already run on the live database: **never edit them, add a new file** |
 | `lib/pipeline.ts`, `components/Working.tsx`, `app/f/[familyId]/next` | How an open page moves a story along |
-| `components/Week.tsx`, `lib/questions.ts` | This week's question, today only in the page's memory |
-| `components/Chat.tsx` | The chat screen, today only in the page's memory |
-| `components/Recorder.tsx` | Microphone, upload, failure and retry. 006 shares this code |
+| `components/Week.tsx`, `lib/questions.ts` | This week's question. Only the sample family's swaps live in the page's memory |
+| `components/Chat.tsx` | The chat screen. `openChat` in `lib/family.ts` loads it. Only the sample's messages live in the page's memory |
+| `components/Recorder.tsx` | Recording a story. The microphone (`useMic.ts`) and `upload.ts` are shared with chat |
 | `components/useSend.ts` | Keeps typed text when sending fails |
 
 `family.joined` is missing on the sample family. That is how the code tells sample from real.
@@ -139,17 +139,19 @@ npm install --prefix scripts/journeys
 | `node scripts/journeys/db.mjs` | The privacy test, then again with protections off, when it must fail |
 | `node scripts/journeys/families.mjs` | Sign-in, tree and invites, with several people in a hidden Chrome |
 | `node scripts/journeys/stories.mjs 1` and `… 2` | Recording, failures, limits, corrections. The halves can run side by side |
+| `node scripts/journeys/questions.mjs` | The weekly question: weeks passing, swaps, a swap during a recording, languages |
+| `node scripts/journeys/chat.mjs` | The chat: messages, voice notes, lost connections, limits, long chats, time zones |
 | `node scripts/journeys/backup.mjs` | The backup, whole and with recordings missing |
 
-- Before the two browser journeys, and after every code change, run `npm run build --prefix scripts/journeys`. A plain build without a `.env.local` fixes the sign-in page as "resting", and the journeys then stop. They print `ok` or `FAIL` a line and end with "all good". Pictures go to `private/journeys/`. Each takes about a minute.
+- Before the browser journeys, and after every code change, run `npm run build --prefix scripts/journeys`. A plain build without a `.env.local` fixes the sign-in page as "resting", and the journeys then stop. They print `ok` or `FAIL` a line and end with "all good". Pictures go to `private/journeys/`. Each takes about a minute.
 - Chrome somewhere else? Set `CHROME` to its path.
 - **For each feature:** load the new SQL file in `db.mjs`, add its lines to `supabase/privacy-test.sql`, and write a journey for its acceptance criteria. Copy the top of `stories.mjs`.
-- `fake.mjs` knows only what the app uses today: simple `eq.` filters, one `order`, no `limit`, and only the `stories` audio folder. 006 will need more. `POST /sql` runs any query, and `/mode?m=` makes a service fail on purpose; the modes are in the file.
-- `families.mjs` checks that chat says "still being built". 006 removes that line, so change the check.
+- `fake.mjs` knows only what the app uses today: `eq.`, `lt.` and `gte.` filters, one `order`, and the `stories` and `notes` audio folders. `POST /sql` runs any query, and `/mode?m=` makes a service fail on purpose; the modes are in the file.
 - The pretend services are not proof of the real ones. Real email, storage and Sarvam behaviour still need a real try.
 
 ## Learned the hard way
 
+- Next.js reuses an identical read within one page load. Writing and then reading the same thing back returns the old answer, so `open_week` returns what it saved.
 - Supabase sends 8-digit codes. The app accepts 6 to 10.
 - Netlify stops a request after 30 seconds. Each server step makes one kind of Sarvam call, saves, and ends.
 - Netlify's free plan has 300 credits a month, and publishing uses them. If they run out the site pauses. Test locally and publish finished features only.

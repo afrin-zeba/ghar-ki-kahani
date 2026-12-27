@@ -36,6 +36,7 @@ export type Story = {
   id: string;
   questionId: string;
   speakerId: string;
+  at?: string; // when it was recorded. Missing in the sample
   title: string;
   summary: string;
   status: "ready" | "processing" | "waiting" | "silent" | "failed"; // waiting: until tomorrow, a daily limit was reached
@@ -53,6 +54,7 @@ export type Question = {
   id: string;
   title: string; // cursive heading
   text: string; // as asked, in the family's language
+  lang?: string; // for screen readers, such as "ta"
   textEn: string;
   print: string; // illustration hung on the line
   week: string;
@@ -61,7 +63,8 @@ export type Question = {
 export type Message = {
   id: string;
   fromId: string;
-  time: string;
+  time?: string; // ready-made, in the sample
+  at?: string; // shown in the time zone of whoever reads it
   text?: string;
   audio?: string;
   storyId?: string;
@@ -78,5 +81,6 @@ export type Family = {
   relationships: Relationship[];
   stories: Story[];
   questions: Question[]; // newest first
+  unasked: Question[]; // what a swap can choose from
   messages: Message[];
 };

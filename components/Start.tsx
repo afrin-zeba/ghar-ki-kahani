@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { addPerson, createFamily, inviteLink, removePerson } from "@/app/actions";
+import { LANGUAGES } from "@/lib/questions";
 import { alsoAsk, RELATIONS, type Relation } from "@/lib/relations";
 import type { Family } from "@/lib/types";
 import { SignIn } from "./SignIn";
@@ -13,7 +14,6 @@ import { useSend } from "./useSend";
 export type Step = "email" | "family" | "people" | "invite";
 const SCENES = { email: "radio", family: "home", people: "food", invite: "scooter" };
 const NUMBER = { email: 1, family: 2, people: 3, invite: 4 };
-const LANGUAGES = ["Hindi", "English", "Bengali", "Gujarati", "Kannada", "Malayalam", "Marathi", "Odia", "Punjabi", "Tamil", "Telugu", "Urdu"];
 
 export function Start({ step, family }: { step: Step; family?: Family }) {
   const back = step === "invite" ? `/start?f=${family!.id}` : step === "people" ? `/f/${family!.id}/tree` : "/";
@@ -43,7 +43,7 @@ function NameFamily() {
       <h1>Name your family</h1>
       <label className="field">Family name<input name="family" required pattern=".*\S.*" title="Your family name" maxLength={40} /></label>
       <label className="field">Your own name<input name="me" required pattern=".*\S.*" title="Your name" maxLength={60} autoComplete="name" /></label>
-      <label className="field">Language for the weekly question<select name="language">{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select></label>
+      <label className="field">Language for the weekly question<select name="language">{Object.keys(LANGUAGES).map((l) => <option key={l}>{l}</option>)}</select></label>
       <p className="muted">Everyone can answer in whichever language they like.</p>
       <button className="btn" disabled={busy}>{busy ? "Creating" : "Create family"}</button>
       {error && <p role="alert" className={styles.problem}>{error}</p>}
@@ -118,7 +118,7 @@ function Invite({ family }: { family: Family }) {
     <>
       <h1>Bring everyone in</h1>
       <p>Send this link to your family. They open it, choose who they are, and join.</p>
-      <p className="muted">Anyone who has the link can join, so share it only with family.</p>
+      <p className="muted">Anyone who has the link can join, so share it only with family. People who join can read the whole chat, from the start.</p>
       <button type="button" className="btn" disabled={busy} onClick={copy}>{busy ? "Making the link" : "Copy invite link"}</button>
       <p role="status" className={styles.copied}>{error || copied}</p>
       <Link className="btn quiet" href={`/f/${family.id}`}>Go to the first question</Link>
