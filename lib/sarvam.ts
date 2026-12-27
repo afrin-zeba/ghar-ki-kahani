@@ -83,8 +83,8 @@ export function paragraphs({ words, diarized_transcript }: Raw): Spoken[] {
  * Asks Sarvam 105B for JSON and checks the reply, asking again if it is wrong.
  * Plain JSON mode on purpose: strict schemas made it merge paragraphs, drop sentences and copy the Hindi back (see spec 002).
  */
-async function ask<T>(system: string, input: string, check: (reply: any) => T): Promise<T> {
-  const messages = [{ role: "system", content: system }, { role: "user", content: `Reply in English.\n${input}` }];
+async function ask<T>(system: string, input: string, check: (reply: any) => T, language = "English"): Promise<T> {
+  const messages = [{ role: "system", content: system }, { role: "user", content: `Reply in ${language}.\n${input}` }];
   const began = Date.now();
   for (let attempt = 1; ; attempt++) {
     const { choices } = await api("/v2/chat/completions", {
@@ -102,7 +102,7 @@ async function ask<T>(system: string, input: string, check: (reply: any) => T): 
       const wrong = (e as Error).message;
       if (attempt === 3 || (!pace.patient && Date.now() - began > 12_000)) throw new Error(`Sarvam's reply was unusable: ${wrong}`);
       // Asking the same thing again tends to give the same mistake, so say what it was.
-      messages.push({ role: "assistant", content: reply }, { role: "user", content: `That is wrong: ${wrong}. Reply again with exactly the JSON asked for, in English.` });
+      messages.push({ role: "assistant", content: reply }, { role: "user", content: `That is wrong: ${wrong}. Reply again with exactly the JSON asked for, in ${language}.` });
     }
   }
 }
@@ -112,6 +112,15 @@ export function inEnglish(value: unknown): string {
   const text = typeof value === "string" ? value.trim() : "";
   if (/[\u0600-\u06ff\u0900-\u0dff\u1c50-\u1c7f\uabc0-\uabff]/.test(text)) throw new Error("a paragraph was not translated into English");
   if (!/[a-z0-9]/i.test(text)) throw new Error("a paragraph came back empty");
+  return text;
+}
+
+/** Text in one script only, or an error if it is missing or any letter is from another. */
+export function inScript(script: RegExp, value: unknown): string {
+  const text = typeof value === "string" ? value.trim() : "";
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (!letters.length) throw new Error("a question came back empty");
+  if (!letters.every((l) => script.test(l))) throw new Error("a question has letters from another script");
   return text;
 }
 
@@ -148,6 +157,16 @@ export async function translate(texts: string[]): Promise<string[]> {
     ));
   }
   return out;
+}
+
+/** The weekly questions, from English. Used once by scripts/translate-questions.ts, never by the website. */
+export async function translateInto(language: string, script: RegExp, texts: string[]): Promise<string[]> {
+  return ask(
+    `Translate questions that a family asks its elders into ${language}. Write simple, warm, everyday ${language}, as people speak at home, in the respectful form used for elders. Use only the ${language} script, also for borrowed words such as TV. Ask exactly what the English asks. Add nothing, explain nothing. The input is JSON. Reply with JSON holding the same keys, each with the ${language} of that key's text only.`,
+    JSON.stringify(Object.fromEntries(texts.map((t, i) => [`p${i}`, t]))),
+    (reply) => matched(texts, texts.map((_, i) => inScript(script, reply[`p${i}`]))),
+    language,
+  );
 }
 
 /** Title, summary and events, all from what was said. `dropped` counts events that pointed at nothing. */

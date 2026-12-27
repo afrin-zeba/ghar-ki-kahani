@@ -1,5 +1,5 @@
 -- Makes two pretend families, tries to cross between them, and undoes everything.
--- Paste into Supabase's SQL editor after setup.sql and stories.sql. Every line of the result must start with PASS.
+-- Paste into Supabase's SQL editor after setup.sql, stories.sql and questions.sql. Every line of the result must start with PASS.
 
 do $test$
 declare
@@ -20,6 +20,8 @@ begin
     perform public.claim_step(b);
     perform public.save_step(told, '{"job": "test"}');
     perform public.save_step(told, '{"language": "hi-IN", "spoken": [{"speaker": "0", "start": 0, "end": 5, "text": "Namaste"}]}');
+
+    perform public.open_week(b, 'salary');
 
     perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
     a := public.create_family('Anns', 'Hindi', 'Ann');
@@ -88,6 +90,19 @@ begin
     begin perform public.delete_story(mine); report := report || 'FAIL a story is forgotten while its audio remains'::text;
     exception when others then report := report || 'PASS a story is not forgotten while its audio remains'::text; end;
 
+    select count(*) into n from public.questions;
+    report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' cannot read another family''s questions');
+    begin perform public.open_week(b, 'school'); report := report || 'FAIL can ask another family a question'::text;
+    exception when others then report := report || 'PASS cannot ask another family a question'::text; end;
+    begin perform public.swap_question(b, 'school'); report := report || 'FAIL can swap another family''s question'::text;
+    exception when others then report := report || 'PASS cannot swap another family''s question'::text; end;
+    begin insert into public.questions (family_id, week, question_id) values (a, 9, 'x'); report := report || 'FAIL can change questions except through their functions'::text;
+    exception when others then report := report || 'PASS cannot change questions except through their functions'::text; end;
+    perform public.open_week(a, 'salary'); perform public.open_week(a, 'radio');
+    report := report || (case when (select array_agg(question_id) from public.questions) = array['salary'] then 'PASS' else 'FAIL' end || ' a week has one question, however many people open it');
+    perform public.swap_question(a, 'school'); perform public.swap_question(a, 'food');
+    report := report || (case when (select array_agg(question_id) from public.questions where current) = array['food'] then 'PASS' else 'FAIL' end || ' the later swap counts');
+
     perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
     perform public.create_family('Cats', 'Hindi', 'Cat');
     select count(*) into n from public.families;
@@ -102,6 +117,10 @@ begin
     exception when others then report := report || 'PASS a signed-out visitor cannot read people'::text; end;
     begin perform 1 from public.stories; report := report || 'FAIL a signed-out visitor can read stories'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot read stories'::text; end;
+    begin perform 1 from public.questions; report := report || 'FAIL a signed-out visitor can read questions'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot read questions'::text; end;
+    begin perform public.swap_question(b, 'school'); report := report || 'FAIL a signed-out visitor can swap a question'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot swap a question'::text; end;
     select count(*) into n from storage.objects where bucket_id = 'stories';
     report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' a signed-out visitor cannot play audio');
     begin perform public.create_family('Nobodys', 'Hindi', 'Nobody'); report := report || 'FAIL a signed-out visitor can start a family'::text;

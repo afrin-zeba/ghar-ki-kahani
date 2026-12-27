@@ -1,3 +1,4 @@
+import { questions } from "./questions.ts";
 import { sampleStories } from "./sample-stories.ts";
 import type { Family } from "./types.ts";
 
@@ -40,15 +41,8 @@ const saxena: Family = {
     { from: "arjun", to: "tara", kind: "parent_of" },
   ],
   stories: sampleStories,
-  questions: [
-    { id: "salary", week: "This week", title: "The First Salary", text: "Apni pehli kamai ke baare mein batao. Kitni thi, aur uska kya kiya?", textEn: "Tell us about your first salary. How much was it, and what did you do with it?", print: "/prints/salary.jpg" },
-    { id: "radio", week: "14 December", title: "Evenings Before Television", text: "TV aur phone se pehle shaam kaise guzarti thi?", textEn: "How did your family spend its evenings before television and phones?", print: "/prints/radio.jpg" },
-    { id: "wedding", week: "7 December", title: "The Day You Met", text: "Apne jeevan saathi se pehli baar kab mile the?", textEn: "How did you first meet the person you married?", print: "/prints/wedding.jpg" },
-    { id: "mango", week: "30 November", title: "Childhood Mischief", text: "Bachpan ki sabse badi shararat kya thi?", textEn: "What is the worst mischief you got up to as a child?", print: "/prints/mango.jpg" },
-    { id: "scooter", week: "23 November", title: "The Trip You Still Talk About", text: "Woh kaunsa safar tha jo aaj tak yaad hai?", textEn: "Which journey do you still talk about?", print: "/prints/scooter.jpg" },
-    { id: "hostel", week: "16 November", title: "College Days", text: "College ke din, ya us umar ke din, kaise the?", textEn: "What were your college days like, or your life at that age?", print: "/prints/hostel.jpg" },
-    { id: "lesson", week: "9 November", title: "What Life Taught You", text: "Zindagi ki kaunsi seekh aap agli peedhi ko dena chahenge?", textEn: "What lesson would you like to pass on to the next generation?", print: "/prints/lesson.jpg" },
-  ],
+  questions: questions.slice(0, 7).map((q, i) => ({ ...q, week: ["This week", "14 December", "7 December", "30 November", "23 November", "16 November", "9 November"][i] })),
+  unasked: questions.slice(7),
   messages: [
     { id: "m1", fromId: "rohan", time: "Sun 9:12", text: "Papa you never told us about the saree!!" },
     { id: "m2", fromId: "suresh", time: "Sun 9:20", text: "Kisi ne poocha hi nahi tha." },
@@ -59,6 +53,6 @@ const saxena: Family = {
   ],
 };
 
-const empty: Family = { id: "empty", name: "New", people: [], relationships: [], stories: [], questions: [], messages: [] };
+const empty: Family = { id: "empty", name: "New", people: [], relationships: [], stories: [], questions: [], unasked: [], messages: [] };
 
 export const families: Record<string, Family> = { saxena, empty };

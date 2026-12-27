@@ -53,6 +53,7 @@ export type Question = {
   id: string;
   title: string; // cursive heading
   text: string; // as asked, in the family's language
+  lang?: string; // for screen readers, such as "ta"
   textEn: string;
   print: string; // illustration hung on the line
   week: string;
@@ -78,5 +79,6 @@ export type Family = {
   relationships: Relationship[];
   stories: Story[];
   questions: Question[]; // newest first
+  unasked: Question[]; // what a swap can choose from
   messages: Message[];
 };

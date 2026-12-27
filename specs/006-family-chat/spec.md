@@ -66,7 +66,7 @@ Existing screens keep their look. These are the changes:
 - `app/f/[familyId]/news/route.ts`: answers whether anything changed. A route, not a server action, because actions wait in line behind each other. The page refreshes only when something did.
 - `components/Chat.tsx`: real sending, failure, delete and voice notes. The upload and the microphone code in `components/Recorder.tsx` are shared, not copied.
 - `app/actions.ts`: every write. Deleting a note removes the audio first, then the row, as `deleteStory` does.
-- `scripts/backup.ts`: also copies `questions`, `messages` and the notes' audio.
+- `scripts/backup.ts`: also copies `messages` and the notes' audio. (`questions` was added with 005.)
 
 ## Acceptance criteria
 

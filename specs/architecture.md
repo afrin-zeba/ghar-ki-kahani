@@ -53,12 +53,12 @@ Netlify stops ordinary requests after 30 seconds, so each step is kept short, an
 
 ## Data model
 
-`supabase/setup.sql` holds the first group and `supabase/stories.sql` the stories:
+`supabase/setup.sql` holds the first group, `supabase/stories.sql` the stories and `supabase/questions.sql` the weekly questions:
 
 - `families` (name, language), `members` (user, family, linked person), `invites` (token, expiry)
 - `people`: tree cards, separate from accounts, so babies, elders and late grandparents can exist without logging in
 - `relationships`: `parent_of` or `partner_of`
-- `questions` (family, week, question id from the fixed list), unique per family and week. The text lives in the code.
+- `questions` (family, week, question id from the fixed list, when asked, whether it is that week's current one), one current per family and week. The text lives in the code.
 - `stories` (question, teller, recorder, consent time, language, title, summary, status, tries, claimed at)
 - `segments` (voice label, person, start, end, original text, English text)
 - `events` (title, date as spoken, place, segment), `usage` (seconds sent to Sarvam per family per day)

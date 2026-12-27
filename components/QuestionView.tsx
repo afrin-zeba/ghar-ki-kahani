@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Family, Question } from "@/lib/types";
+import { Asked } from "./Asked";
 import { RecordPlayer } from "./RecordPlayer";
 import { Scrapbook } from "./Scrapbook";
 import { StoryRow } from "./StoryRow";
@@ -10,7 +11,7 @@ import { useWeek } from "./Week";
 import styles from "./QuestionView.module.css";
 
 export function QuestionView({ family, question }: { family: Family; question: Question }) {
-  const week = useWeek().asked.find((q) => q.id === question.id)?.week ?? "Not asked yet";
+  const week = useWeek(family).asked.find((q) => q.id === question.id)?.week ?? "Not asked yet";
   const router = useRouter();
   const search = useSearchParams();
   const stories = family.stories.filter((s) => s.questionId === question.id);
@@ -30,8 +31,7 @@ export function QuestionView({ family, question }: { family: Family; question: Q
             <div>
               <p className="muted">{week}</p>
               <h1>{question.title}</h1>
-              <p className={styles.asked}>{question.text}</p>
-              <p className="muted">{question.textEn}</p>
+              <Asked question={question} className={styles.asked} />
               <Link href={`/f/${family.id}/record?q=${question.id}`} className={`${styles.add} btn quiet`}>Add your answer</Link>
             </div>
           </header>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { startStory } from "@/app/actions";
 import type { Family } from "@/lib/types";
+import { Asked } from "./Asked";
 import { People } from "./People";
 import { useWeek } from "./Week";
 import styles from "./Recorder.module.css";
@@ -42,8 +43,9 @@ const upload = (url: string, audio: Blob, progress: (percent: number) => void, e
 });
 
 export function Recorder({ family, questionId, startWith }: { family: Family; questionId?: string; startWith?: string }) {
-  const { asked } = useWeek();
-  const question = asked.find((q) => q.id === questionId) ?? asked.at(0);
+  const { asked, unasked } = useWeek(family);
+  // Chosen once: a swap while someone records must not change what they are answering.
+  const [question] = useState(() => [...asked, ...unasked].find((q) => q.id === questionId) ?? asked.at(0));
   const [who, setWho] = useState(startWith);
   const [agreed, setAgreed] = useState(false);
   const [state, setState] = useState<"idle" | "asking" | "recording">("idle");
@@ -190,10 +192,9 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
       {question && <div className={styles.backdrop} style={{ backgroundImage: `url(${question.print})` }} />}
       <div className={styles.inner}>
         <header>
-          <p className="muted">{question?.week ?? "Any story"}</p>
+          <p className="muted">{question ? question.week || "Not asked yet" : "Any story"}</p>
           <h1>{question?.title ?? "Tell a story"}</h1>
-          {question && <p className={styles.asked}>{question.text}</p>}
-          {question && <p className="muted">{question.textEn}</p>}
+          {question && <Asked question={question} className={styles.asked} />}
         </header>
 
         {clip ? (

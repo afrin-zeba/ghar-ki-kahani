@@ -1,6 +1,6 @@
 # 005: weekly question
 
-**Status: approved 27 Dec 2026.** Not built yet.
+**Status: approved and built 27 Dec 2026.** Waiting for the translations, the database step and a try on the live site.
 
 Each family gets a new question every week, in its own language. Anyone can swap it, and the change is saved and seen by everyone. Today a real family sees one question forever, always in Hinglish, and a swap is forgotten on the next visit.
 
@@ -29,7 +29,7 @@ Approving the spec accepts these three. Any of them can be changed first.
 - **Order:** the fixed list, starting with "The First Salary", skipping any already asked.
 - **The new question appears when someone first opens the app that week.** Nothing runs on a schedule. Two people opening at the same moment get the same question.
 - **Quiet weeks leave no gap.** If nobody opens the app for three weeks, the next visit brings one new question, not three.
-- **When all 13 have been asked,** the unanswered ones come round again, oldest first. When every one is answered, the list starts again and new answers join the old ones. More questions need more matchbox pictures, which is separate work.
+- **When all 13 have been asked,** the unanswered ones come round again, oldest first. When every one is answered, the list starts again, oldest first, and new answers join the old ones. The same question never comes two weeks running, even if it is the only one unanswered. More questions need more matchbox pictures, which is separate work.
 - **A recording keeps the question it was started with,** even if someone swaps while it is being made.
 - Weeks change at midnight in India.
 - An English family sees the English once, not twice. Hindi stays in Roman letters, as approved with the UI. Titles stay in English.
@@ -51,7 +51,7 @@ No new screens, and the look does not change.
 
 - **No new dependency.**
 - `supabase/questions.sql`: table `questions` (family, week, question id, when asked, whether it is that week's current one), its access rule, and two functions: open this week, and swap.
-- `lib/questions.ts`: all 13 questions in one ordered list, and the choice of the next one, with tests.
+- `lib/questions.ts`: all 13 questions in one ordered list, and `plan`, which works out the line and what comes next, with tests.
 - `lib/question-words.ts`: the translations, made once by `scripts/translate-questions.ts` and then corrected by hand. The website never calls Sarvam for this.
 - `lib/family.ts`: loads the family's questions. `components/Week.tsx`: a real swap is saved; the sample's stays on the page, as now.
 
@@ -69,6 +69,17 @@ No new screens, and the look does not change.
 - [ ] A10. Stories recorded before this feature are still there, under the right question
 - [ ] A11. Every changed screen fits at 375px and 1280px, and works by keyboard
 - [ ] A12. It works on the live site
+
+## Checked so far, 27 Dec 2026
+
+No box is ticked until it works with the real Supabase project and the live site.
+
+- **Database:** the privacy test passes on a throwaway Postgres, all 44 lines.
+- **A1 to A6, A10 and A11** passed in Chrome with two pretend people, against the stand-in for Supabase: `scripts/journeys/questions.mjs`. By keyboard, only the swap was tried.
+- **A7:** Hindi and English pass. **The other 10 languages are not translated yet,** and those families see English until `scripts/translate-questions.ts` is run with a Sarvam key. The script and the screens were tried with stand-in text, and the journey fails on this one line until the real translations are in.
+- **A8:** nobody has read any translation yet.
+- **On phones, chat shows only the question's title,** because the approved layout hides the rest there. The question and record pages show it in full.
+- `npm run backup` already copies `questions`, which 006 had planned to add.
 
 ## Left out
 

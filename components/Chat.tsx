@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { swapQuestion } from "@/app/actions";
 import { canJoin } from "@/lib/people";
 import { calm } from "@/lib/stage";
 import type { Family, Message } from "@/lib/types";
+import { Asked } from "./Asked";
 import { Disc } from "./Disc";
+import { useSend } from "./useSend";
 import { useWeek } from "./Week";
 import styles from "./Chat.module.css";
 
@@ -28,7 +31,8 @@ function VoiceNote({ src, from }: { src: string; from: string }) {
 
 export function Chat({ family }: { family: Family }) {
   const [messages, setMessages] = useState<Message[]>(family.messages);
-  const { asked, unasked, swap } = useWeek();
+  const { asked, unasked, swap } = useWeek(family);
+  const { busy, error, send: save } = useSend();
   const picker = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const count = useRef(messages.length);
@@ -47,6 +51,7 @@ export function Chat({ family }: { family: Family }) {
 
   const choose = (id: string) => {
     picker.current!.close();
+    if (family.joined) return save(() => swapQuestion(family.id, id));
     swap(id);
     setMessages([...messages, { id: crypto.randomUUID(), fromId: family.meId!, time: "Now", notice: true, text: `You changed this week’s question to “${unasked.find((q) => q.id === id)!.title}”` }]);
   };
@@ -60,16 +65,17 @@ export function Chat({ family }: { family: Family }) {
         </div>
       {family.meId && asked[0] && (
         <section className={styles.week} aria-label="This week’s question">
-          <div>
+          <div aria-live="polite">
             <h2>{asked[0].title}</h2>
-            <p>{asked[0].textEn}</p>
+            {family.joined ? <Asked question={asked[0]} /> : <p>{asked[0].textEn}</p>}
           </div>
           <div className={styles.ways}>
             <Link className="btn" href={`/f/${family.id}/record?q=${asked[0].id}`}>Answer</Link>
-            <button type="button" className="btn quiet" onClick={() => picker.current!.showModal()}>Change question</button>
+            <button type="button" className="btn quiet" onClick={() => picker.current!.showModal()}>{busy ? "Changing…" : "Change question"}</button>
           </div>
         </section>
       )}
+      {error && <p role="alert" className={styles.early}>{error}</p>}
       </header>
       <dialog ref={picker} className={styles.picker} aria-labelledby="pick" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div>
@@ -80,12 +86,12 @@ export function Chat({ family }: { family: Family }) {
           <p className="muted">It changes for the whole family. Stories already told stay where they are.</p>
           <ul>
             {unasked.map((q) => (
-              <li key={q.id}><button type="button" onClick={() => choose(q.id)}><b>{q.title}</b><span>{q.textEn}</span></button></li>
+              <li key={q.id}><button type="button" onClick={() => choose(q.id)}><b>{q.title}</b>{family.joined && q.text !== q.textEn && <span lang={q.lang}>{q.text}</span>}<span>{q.textEn}</span></button></li>
             ))}
           </ul>
         </div>
       </dialog>
-      {family.joined && <p className={`${styles.early} muted`}>Chat is still being built. Nothing you write or change here is saved or seen by others yet.</p>}
+      {family.joined && <p className={`${styles.early} muted`}>Chat is still being built. Messages you write here are not saved or seen by others yet.</p>}
       {!messages.length && (
         <div className={styles.empty}>
           <p>It is quiet in here. Invite your family to start talking.</p>

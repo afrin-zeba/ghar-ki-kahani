@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getFamily } from "@/lib/family";
-import { moreQuestions } from "@/lib/questions";
+import { questions } from "@/lib/questions";
 import { linksFor, RELATIONS, type Relation } from "@/lib/relations";
 import { getUser, signInWorks, supabase } from "@/lib/supabase";
 
@@ -119,12 +119,21 @@ export async function joinFamily(token: string, person: string): Promise<Result>
 export async function startStory(familyId: string, story: { question: string; teller: string; seconds: number; bytes: number }): Promise<Result & { url?: string }> {
   if (!(await getUser())) return SIGN_IN;
   const family = await getFamily(familyId);
-  if (![...family.questions, ...moreQuestions].some((q) => q.id === story.question) || !family.people.some((p) => p.id === story.teller)) return { error: "Choose who is speaking." };
+  if (!questions.some((q) => q.id === story.question) || !family.people.some((p) => p.id === story.teller)) return { error: "Choose who is speaking." };
   const db = await supabase();
   const { data, error } = await db.rpc("start_story", { family: familyId, question: story.question, teller: story.teller, length: Math.round(story.seconds), size: story.bytes });
   if (error) return refusal(error);
   const place = await db.storage.from("stories").createSignedUploadUrl(`${familyId}/${data}`);
   return place.error ? refusal(place.error) : { url: place.data.signedUrl };
+}
+
+export async function swapQuestion(familyId: string, question: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  if (!questions.some((q) => q.id === question)) return WENT_WRONG;
+  const { error } = await (await supabase()).rpc("swap_question", { family: familyId, question });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function retryStory(id: string): Promise<Result> {
