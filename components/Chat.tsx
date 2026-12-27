@@ -53,7 +53,7 @@ function When({ at }: { at: string }) {
   return <time dateTime={at}>{shown}</time>;
 }
 
-/** Asks for news every 5 seconds while the page is in view. */
+/** Asks for news while the page is in view: every 5 seconds, then less and less often, down to once a minute when nothing happens for 10 minutes. Every ask costs hosting credits. */
 function useNews(familyId: string, news: News | undefined) {
   const router = useRouter();
   const seen = useRef({ version: "", at: 0 });
@@ -61,21 +61,36 @@ function useNews(familyId: string, news: News | undefined) {
   const real = !!news;
   useEffect(() => {
     if (!real) return;
-    let busy = false;
+    let busy = false, over = false, lively = Date.now(), timer: ReturnType<typeof setTimeout>;
+    const pause = () => Math.min(60_000, Math.max(5000, (Date.now() - lively) / 10));
     const ask = async () => {
-      if (document.hidden || busy) return;
-      if (Date.now() - seen.current.at > 50 * 60_000) return router.refresh(); // links to audio last an hour
+      clearTimeout(timer);
+      if (over || busy || document.hidden) return; // coming back to the page asks again
       busy = true;
       try {
-        const r = await fetch(`/f/${familyId}/news`);
-        if (r.status === 401) clearInterval(timer);
-        if (r.ok && (await r.text()) !== seen.current.version) router.refresh();
+        if (Date.now() - seen.current.at > 50 * 60_000) router.refresh(); // links to audio last an hour
+        else {
+          const r = await fetch(`/f/${familyId}/news`);
+          if (r.status === 401) over = true;
+          if (r.ok && (await r.text()) !== seen.current.version) { lively = Date.now(); router.refresh(); }
+        }
       } catch {} // no connection: ask again
       busy = false;
+      if (!over) timer = setTimeout(ask, pause());
     };
-    const timer = setInterval(ask, 5000);
-    document.addEventListener("visibilitychange", ask);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", ask); };
+    // Someone is here: back to every 5 seconds, and at once if it had slowed down.
+    const touched = () => { const slow = pause() > 5000; lively = Date.now(); if (slow) ask(); };
+    const back = () => { lively = Date.now(); ask(); };
+    timer = setTimeout(ask, 5000);
+    const signs = ["pointerdown", "pointermove", "keydown", "scroll"];
+    for (const sign of signs) addEventListener(sign, touched, { passive: true });
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      for (const sign of signs) removeEventListener(sign, touched);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [real, familyId, router]);
 }
 

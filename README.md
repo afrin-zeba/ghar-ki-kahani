@@ -12,7 +12,7 @@ Families living apart repeat the same small talk while their parents' and grandp
 
 | Feature | Screens | Working for real families |
 |---|---|---|
-| A question every week, which anyone in the family can swap | Ready | Built, in Hindi and English so far |
+| A question every week, which anyone in the family can swap | Ready | Built, in 12 languages; 10 are machine translations nobody has checked yet |
 | Recording by voice, once everyone has agreed to it | Ready | Built |
 | Stories in the original language and in English, always linked to the voice | Ready | Built, tested on computer voices |
 | Sign-in by email code, and invites by link | Ready | Built |

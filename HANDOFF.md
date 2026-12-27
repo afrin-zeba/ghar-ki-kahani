@@ -12,7 +12,7 @@ Written 27 Dec 2026, for the person taking over and their Claude. Read this firs
 | 002 | Sarvam test script | Works on computer voices. Real family recordings: the owner said **not yet** |
 | 003 | Families and sign-in | Live |
 | 004 | Recording to story | Live. First real story saved |
-| **005** | **Weekly question** | **Built, not live. Needs translations and the SQL step** |
+| **005** | **Weekly question** | **Built, not live. Needs the translations read and the SQL step** |
 | **006** | **Family chat** | **Built, not live. Needs the owner's look, the SQL step and real phones** |
 | 007, 008 | Timeline and search, year-end book | No spec. Not part of this handoff |
 

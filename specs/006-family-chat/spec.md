@@ -52,6 +52,7 @@ Existing screens keep their look. These are the changes:
 - Times are shown in the reader's own time zone, since families live apart.
 - Someone reading older messages is not thrown to the bottom when a new one arrives.
 - The page stops asking for news while it is hidden, and asks at once when it is opened again.
+- **A quiet chat asks less often:** every 5 seconds for the first minute, then slower, down to once a minute after 10 quiet minutes. A tap, a key, scrolling or news brings it back to 5 seconds. Someone watching an untouched page may therefore wait up to a minute.
 - The microphone here follows the recorder's rules: a blocked microphone is explained, and it is released afterwards.
 - Chat text is shown as plain text. It is never put into the page as HTML, sent to Sarvam or written to the server's logs.
 - The sample family stays as it is, and saves nothing.
@@ -94,12 +95,12 @@ No box is ticked until it works with the real Supabase project and the live site
 - **Database (A4, A11):** the privacy test passes on a throwaway Postgres, all 64 lines.
 - **A1 to A10, A12 and A14 (fit)** passed in Chrome with two pretend people, against the stand-in for Supabase: `scripts/journeys/chat.mjs`. By keyboard, only the voice note's buttons and the question swap were tried.
 - **A13** was tried against a pretend server only.
-- **Still open:** real phones (A15), the live site and its Netlify credits (A16), and a real backup. An open chat asks 720 times an hour, so measure this before the pilot.
+- **Still open:** real phones (A15), the live site and its Netlify credits (A16), and a real backup. A chat in use asks up to 720 times an hour, and an untouched one 60.
 - A message that was not sent is kept only while the page is open.
 
 ## Risks
 
-- **Asking every 5 seconds uses Netlify credits,** 300 a month on the free plan. What an open chat costs has not been measured. A16 measures it. If it is too much, ask less often after a few quiet minutes, before considering direct delivery.
+- **Asking every 5 seconds uses Netlify credits,** 300 a month on the free plan. What an open chat costs has not been measured. A16 measures it. A quiet chat already asks less often, so that a page left open all day cannot use up the month.
 
 ## Left out
 

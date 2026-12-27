@@ -1,6 +1,6 @@
 # 005: weekly question
 
-**Status: approved and built 27 Dec 2026.** Waiting for the translations, the database step and a try on the live site.
+**Status: approved and built 27 Dec 2026.** Waiting for the owner to read the translations, the database step and a try on the live site.
 
 Each family gets a new question every week, in its own language. Anyone can swap it, and the change is saved and seen by everyone. Today a real family sees one question forever, always in Hinglish, and a swap is forgotten on the next visit.
 
@@ -76,8 +76,8 @@ No box is ticked until it works with the real Supabase project and the live site
 
 - **Database:** the privacy test passes on a throwaway Postgres, all lines.
 - **A1 to A6, A10 and A11** passed in Chrome with two pretend people, against the stand-in for Supabase: `scripts/journeys/questions.mjs`. By keyboard, only the swap was tried.
-- **A7:** Hindi and English pass. **The other 10 languages are not translated yet,** and those families see English until `scripts/translate-questions.ts` is run with a Sarvam key. The script and the screens were tried with stand-in text, and the journey fails on this one line until the real translations are in.
-- **A8:** nobody has read any translation yet.
+- **A7:** Hindi and English pass. The other 10 languages were translated by Sarvam on 27 Dec 2026, one question at a time, because it copied the English back when given all 13. 16 of the 130 lines were then corrected by Claude: wrong meaning, informal "you" or bad grammar.
+- **A8:** no person has read the translations yet. All 10 are unchecked: Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, Urdu.
 - **On phones, chat shows only the question's title,** because the approved layout hides the rest there. The question and record pages show it in full.
 - `npm run backup` already copies `questions`, which 006 had planned to add.
 

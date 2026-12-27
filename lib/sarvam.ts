@@ -159,15 +159,14 @@ export async function translate(texts: string[]): Promise<string[]> {
   return out;
 }
 
-/** The weekly questions, from English. Used once by scripts/translate-questions.ts, never by the website. */
-export async function translateInto(language: string, script: RegExp, texts: string[]): Promise<string[]> {
-  return ask(
-    `Translate questions that a family asks its elders into ${language}. Write simple, warm, everyday ${language}, as people speak at home, in the respectful form used for elders. Use only the ${language} script, also for borrowed words such as TV. Ask exactly what the English asks. Add nothing, explain nothing. The input is JSON. Reply with JSON holding the same keys, each with the ${language} of that key's text only.`,
-    JSON.stringify(Object.fromEntries(texts.map((t, i) => [`p${i}`, t]))),
-    (reply) => matched(texts, texts.map((_, i) => inScript(script, reply[`p${i}`]))),
+/** The weekly questions, from English. Used once by scripts/translate-questions.ts, never by the website. One at a time: given all of them, Sarvam copies the English back. */
+export const translateInto = (language: string, script: RegExp, texts: string[]): Promise<string[]> =>
+  Promise.all(texts.map((english) => ask(
+    `Translate a question that a family asks its elders from English into ${language}. Write simple, warm, everyday ${language}, as people speak at home, in the respectful form used for elders. Write only in the ${language} script, also for borrowed words such as TV. Ask exactly what the English asks. Add nothing, explain nothing. Reply with this JSON and nothing else: {"translation": "the question in ${language}"}`,
+    `Translate into ${language}: ${english}`,
+    (reply) => matched([english], [inScript(script, reply.translation)])[0],
     language,
-  );
-}
+  )));
 
 /** Title, summary and events, all from what was said. `dropped` counts events that pointed at nothing. */
 export async function describe(english: string[]) {
