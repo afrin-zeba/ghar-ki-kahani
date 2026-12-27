@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cd ../.. && SUPABASE_URL=http://localhost:1 SUPABASE_PUBLISHABLE_KEY=test npx next build"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}

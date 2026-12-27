@@ -1,0 +1,1 @@
+const f=globalThis.fetch;globalThis.fetch=(u,o)=>f(typeof u==="string"&&u.startsWith("https://api.sarvam.ai/")?u.replace("https://api.sarvam.ai/","http://localhost:"+process.env.FAKE+"/sarvam/"):u,o);
