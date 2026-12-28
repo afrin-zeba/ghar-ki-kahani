@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
+import { Manage } from "@/components/Manage";
 import { Tree } from "@/components/Tree";
 import { getFamily } from "@/lib/family";
 import styles from "./page.module.css";
@@ -30,6 +31,7 @@ export default async function TreePage({ params }: { params: Promise<{ familyId:
             </div>
           </header>
           <Tree family={family} />
+          {family.joined && <Manage family={family} />}
         </>
       ) : (
         <div className={styles.empty}>

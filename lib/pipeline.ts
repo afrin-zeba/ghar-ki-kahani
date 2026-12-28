@@ -1,5 +1,5 @@
 import "server-only";
-import { batches, createTranscription, describe, Hopeless, readTranscription, startTranscription, translate } from "./sarvam";
+import { asPassage, batches, createTranscription, describe, embed, Hopeless, readTranscription, Refused, retell, startTranscription, tidy, translate } from "./sarvam";
 import { supabase } from "./supabase";
 
 /** Does one step for one unfinished story in this family. The database hands out the step and saves the result. */
@@ -10,7 +10,11 @@ export async function advance(family: string): Promise<{ changed: boolean; more:
   const claim = await db.rpc("claim_step", { family });
   if (claim.error) throw new Error(claim.error.message);
   const { story, changed, more } = claim.data as { story: { id: string; status: string; job: string | null } | null; changed: boolean; more: boolean };
-  if (!story) return { changed, more, again: false };
+  if (!story) {
+    const wrote = await write(family); // someone may be waiting to read it
+    const next = wrote.again ? wrote : await prepare(family);
+    return { changed: changed || wrote.changed || next.changed, more: more || wrote.more || next.more, again: next.again };
+  }
   const save = async (result: object) => {
     const { error } = await db.rpc("save_step", { story: story.id, result });
     if (error) throw new Error(error.message);
@@ -51,6 +55,52 @@ export async function advance(family: string): Promise<{ changed: boolean; more:
     await save({ failed: e instanceof Hopeless });
     return { changed: e instanceof Hopeless, more: true, again: false };
   }
+}
+
+type Said = { n: number; text: string; teller: boolean; mark: string };
+
+/** Tells some paragraphs of a recording as a story. A part that Sarvam cannot tell without adding or losing something is only tidied, or else keeps the translated words. */
+async function write(family: string) {
+  const db = await supabase();
+  const claim = await db.rpc("claim_chapter", { family });
+  if (claim.error) throw new Error(claim.error.message);
+  const { story, lines, said, first, changed, more } = claim.data as { story: string | null; lines: Said[]; said: string[]; first: number | null; changed: boolean; more: boolean };
+  if (!story) return { changed, more, again: false };
+  const orElse = <T,>(other: () => T) => (e: unknown) => { if (e instanceof Refused) return other(); throw e; };
+  const parts: Said[][] = []; // the teller's unbroken runs. Other people's words stay as they are
+  for (const line of lines) {
+    const last = parts.at(-1)?.at(-1);
+    if (last?.teller && line.teller && last.n === line.n - 1) parts.at(-1)!.push(line);
+    else parts.push([line]);
+  }
+  let wrote: object[] | null = null;
+  try {
+    wrote = await Promise.all(parts.map(async (part) => ({
+      n: part[0].n, upto: part.at(-1)!.n, marks: part.map((p) => p.mark),
+      text: !part[0].teller ? part[0].text : await retell(part.map((p) => p.text).join(" "), said, part[0].n === first)
+        .catch(orElse(async () => (await Promise.all(part.map((p) => tidy(p.text, said).catch(orElse(() => p.text))))).join("\n\n"))),
+    })));
+  } catch (e) { console.error("chapter step:", (e as Error).message); }
+  const { data: done, error } = await db.rpc("save_chapter", { story, lines: wrote });
+  if (error) throw new Error(error.message);
+  return { changed: changed || (done as boolean), more: true, again: !!wrote };
+}
+
+/** Once no story or chapter is waiting, makes some paragraphs of a ready one findable by meaning. */
+async function prepare(family: string) {
+  const db = await supabase();
+  const claim = await db.rpc("claim_passages", { family });
+  if (claim.error) throw new Error(claim.error.message);
+  const { story, passages, more } = claim.data as { story: string | null; passages: { n: number; text: string; who: string; mark: string }[]; more: boolean };
+  if (!story) return { changed: false, more, again: false };
+  let made: object[] | null = null;
+  try {
+    const meanings = await embed(passages.map((p) => asPassage(p.who, p.text)));
+    made = passages.map((p, i) => ({ n: p.n, mark: p.mark, meaning: meanings[i] }));
+  } catch (e) { console.error("search step:", (e as Error).message); }
+  const { data: done, error } = await db.rpc("save_passages", { story, made });
+  if (error) throw new Error(error.message);
+  return { changed: done as boolean, more: true, again: !!made };
 }
 
 /** Sarvam tells formats apart by name. */

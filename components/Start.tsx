@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { addPerson, createFamily, inviteLink, removePerson } from "@/app/actions";
-import { LANGUAGES } from "@/lib/questions";
 import { alsoAsk, RELATIONS, type Relation } from "@/lib/relations";
 import type { Family } from "@/lib/types";
+import { Language } from "./Language";
 import { SignIn } from "./SignIn";
 import { Split } from "./Split";
 import styles from "./Start.module.css";
@@ -43,7 +43,7 @@ function NameFamily() {
       <h1>Name your family</h1>
       <label className="field">Family name<input name="family" required pattern=".*\S.*" title="Your family name" maxLength={40} /></label>
       <label className="field">Your own name<input name="me" required pattern=".*\S.*" title="Your name" maxLength={60} autoComplete="name" /></label>
-      <label className="field">Language for the weekly question<select name="language">{Object.keys(LANGUAGES).map((l) => <option key={l}>{l}</option>)}</select></label>
+      <Language label="Language for the weekly question" />
       <p className="muted">Everyone can answer in whichever language they like.</p>
       <button className="btn" disabled={busy}>{busy ? "Creating" : "Create family"}</button>
       {error && <p role="alert" className={styles.problem}>{error}</p>}

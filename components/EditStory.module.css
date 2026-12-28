@@ -7,3 +7,7 @@
 .edit textarea { field-sizing: content; min-height: 96px; padding-block: 12px; line-height: 1.5; resize: vertical; }
 .edit [role="alert"] { color: #ffc9a3; }
 .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+.edit h3 { margin-top: 10px; font-size: 2.2rem; }
+.edit h3 + p { margin-top: -10px; }
+.edit fieldset > button { align-self: end; }
+.more { justify-self: start; }

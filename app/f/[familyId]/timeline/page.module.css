@@ -1,0 +1,20 @@
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.years { display: grid; gap: 44px; margin: 0; padding: 0; list-style: none; }
+.years ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.years h2 { font-size: 2.6rem; }
+.years > li { position: relative; display: grid; gap: 10px; padding-left: 30px; border-left: 1px solid var(--rule); }
+.years > li::before { content: ""; position: absolute; top: 18px; left: -6px; width: 11px; height: 11px; border-radius: 50%; background: var(--amber); }
+.years a { display: grid; gap: 2px; margin-left: -14px; padding: 12px 14px; border-radius: 12px; text-decoration: none; transition: background 0.25s; }
+.years a:hover { background: rgb(243 231 209 / 0.07); }
+.years strong { font-size: 1.25rem; font-weight: 600; }
+.years span { color: var(--muted); }
+.years .who { color: var(--cream); }
+.years i { margin-right: 4px; color: var(--amber); font-style: normal; font-size: 0.8em; }
+.none { max-width: 520px; }
+.none a { margin-top: 24px; }
+@media (min-width: 760px) {
+  .years > li { grid-template-columns: 190px 1fr; padding-left: 36px; }
+  .years > li > p { grid-column: 2; }
+  .years h2 { grid-row: 1 / span 2; }
+  .years ul { grid-column: 2; }
+}

@@ -20,7 +20,7 @@ export function EditPerson({ familyId, person, joined }: { familyId: string; per
       <summary className="btn quiet">Edit</summary>
       <form onSubmit={save}>
         <label className="field">Name<input name="name" required pattern=".*\S.*" title="Their name" maxLength={60} defaultValue={person.name} autoComplete="off" /></label>
-        <label className="field">Family calls them<input name="called" required pattern=".*\S.*" title="What the family calls them" maxLength={60} defaultValue={person.familyName} autoComplete="off" /></label>
+        <label className="field">Family calls them<input name="called" maxLength={60} defaultValue={person.familyName} placeholder="Their name, if left empty" autoComplete="off" /></label>
         <label className="field">Born in<input name="born" inputMode="numeric" pattern="[0-9]{4}" title="A year, such as 1943" maxLength={4} defaultValue={person.birthYear} placeholder="Year, if known" /></label>
         <label className="field">Passed in<input name="died" inputMode="numeric" pattern="[0-9]{4}" title="A year, such as 2014" maxLength={4} defaultValue={person.deathYear} placeholder="Leave empty if living" /></label>
         <div>

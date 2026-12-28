@@ -1,5 +1,7 @@
 # 003: families and sign-in
 
+**Purpose:** How people sign in, start a private family and invite relatives.
+
 A person signs in with a code sent to their email, starts a real family, adds people and invites the rest. After this, the family tree is saved and private. Recording, questions and chat stay a preview until 004 to 006.
 
 ## What the owner does
@@ -41,7 +43,7 @@ Existing screens keep their look. These are the changes:
 | Start, people | "They are my grandmother" does not say whose mother. It becomes **"They are the [mother] of [Papa]"**, choosing anyone already in the tree. A second field asks what everyone calls them, such as "Dadi" |
 | Start, invite | Copies a real link |
 | Join | Email and code first, then "Which one are you?" Someone who is not listed is told to ask the person who invited them |
-| Person | An Edit button: name, what everyone calls them, birth year, year they passed. Remove, if they have not joined |
+| Person | An Edit button: name, what everyone calls them (their name, if left empty), birth year, year they passed. Remove, if they have not joined |
 | Family | "Add a person" beside "Invite family", and Sign out |
 | Record and chat, real family | Say plainly that nothing is saved there yet |
 

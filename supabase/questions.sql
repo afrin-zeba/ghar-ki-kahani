@@ -1,4 +1,4 @@
--- Weekly question (specs/005-weekly-question). Paste into Supabase's SQL editor after stories.sql and run once.
+-- Weekly question (specs/005-weekly-question.md). Paste into Supabase's SQL editor after stories.sql and run once.
 
 begin;
 

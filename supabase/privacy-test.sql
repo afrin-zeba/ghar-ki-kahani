@@ -1,14 +1,17 @@
 -- Makes two pretend families, tries to cross between them, and undoes everything.
--- Paste into Supabase's SQL editor after setup.sql, stories.sql, questions.sql and chat.sql. Every line of the result must start with PASS.
+-- Paste into Supabase's SQL editor after setup.sql, stories.sql, questions.sql, chat.sql, memories.sql, book.sql, own-language.sql, written.sql and retold.sql. Every line of the result must start with PASS.
 
 do $test$
 declare
   ann constant uuid := gen_random_uuid(); bob constant uuid := gen_random_uuid(); cat constant uuid := gen_random_uuid(); dan constant uuid := gen_random_uuid();
-  a uuid; b uuid; bob_person uuid; gran uuid; link text; ours text; said uuid := gen_random_uuid(); note uuid := gen_random_uuid(); told uuid; mine uuid; n int; seen jsonb;
+  a uuid; b uuid; bob_person uuid; gran uuid; link text; ours text; said uuid := gen_random_uuid(); note uuid := gen_random_uuid(); told uuid; mine uuid; n int; seen jsonb; eve constant uuid := gen_random_uuid(); ann_person uuid; flat jsonb;
   report text[] := '{}';
 begin
   begin
-    insert into auth.users (id, email) values (ann, 'ann@test.invalid'), (bob, 'bob@test.invalid'), (cat, 'cat@test.invalid'), (dan, 'dan@test.invalid');
+    insert into auth.users (id, email) values (ann, 'ann@test.invalid'), (bob, 'bob@test.invalid'), (cat, 'cat@test.invalid'), (dan, 'dan@test.invalid'), (eve, 'eve@test.invalid');
+    select jsonb_agg(0.5) into flat from generate_series(1, 768);
+    -- Supabase stops every delete of audio in SQL. Lifted for this test only, or that block would hide a missing rule of ours.
+    perform set_config('storage.allow_delete_query', 'true', true);
     set local role authenticated;
 
     perform set_config('request.jwt.claims', json_build_object('sub', bob, 'email', 'bob@test.invalid', 'role', 'authenticated')::text, true);
@@ -20,7 +23,28 @@ begin
     perform public.claim_step(b);
     perform public.save_step(told, '{"job": "test"}');
     perform public.save_step(told, '{"language": "hi-IN", "spoken": [{"speaker": "0", "start": 0, "end": 5, "text": "Namaste"}]}');
+    perform public.save_step(told, '{"english": [{"n": 0, "text": "Hello from Bob"}]}');
+    perform public.save_step(told, '{"title": "Hello", "summary": "", "events": [{"title": "Hello", "dateText": "1971", "place": "", "paragraph": 0}]}');
+    seen := public.claim_passages(b);
+    report := report || (case when public.save_passages(told, jsonb_build_array(jsonb_build_object('n', 0, 'mark', seen #> '{passages,0,mark}', 'meaning', flat))) and public.claim_passages(b) ->> 'more' = 'false' then 'PASS' else 'FAIL' end || ' a story is prepared for search once');
+    report := report || (case when jsonb_array_length(public.find_passages(b, flat, '["hello"]', '["hello"]')) = 1 and jsonb_array_length(public.moments(b)) = 1 then 'PASS' else 'FAIL' end || ' a member finds their own stories and moments');
+    perform public.correct_story(told, 'Hello', '', bob_person, '[{"n": 0, "text": "Namaste", "text_en": "Good day"}]', '{}');
+    report := report || (case when public.claim_passages(b) #>> '{passages,0,text}' = 'Good day' and jsonb_array_length(public.moments(b)) = 1 then 'PASS' else 'FAIL' end || ' corrected words are prepared again, and moments not mentioned stay');
 
+    for i in 1..2 loop
+      mine := public.start_story(b, 'salary', bob_person, 5, 1000);
+      insert into storage.objects (bucket_id, name) values ('stories', b || '/' || mine);
+      perform public.claim_step(b);
+      perform public.save_step(mine, '{"language": "en-IN", "spoken": [{"speaker": "0", "start": 0, "end": 5, "text": "Hello again"}]}');
+      perform public.save_step(mine, '{"title": "Again", "summary": "", "events": []}');
+    end loop;
+    for i in 1..3 loop
+      seen := public.claim_chapter(b);
+      perform public.save_chapter((seen ->> 'story')::uuid, jsonb_build_array(jsonb_build_object('n', 0, 'upto', 0, 'marks', jsonb_build_array(seen #> '{lines,0,mark}'), 'text', 'Written')));
+    end loop;
+    report := report || (case when (select count(*) from public.chapters where done) = 3 and public.claim_chapter(b) ->> 'story' is null then 'PASS' else 'FAIL' end || ' every recording is written as a story, once');
+    perform public.correct_story(mine, 'Again', '', bob_person, '[{"n": 0, "text": "Bye", "text_en": "Bye"}]', '{}');
+    report := report || (case when (select done from public.chapters where story_id = told) and (select not done from public.chapters where story_id = mine) then 'PASS' else 'FAIL' end || ' only a corrected recording is written again');
     perform public.open_week(b, 'salary');
     perform public.send_message(b, said, 'Private');
     perform public.start_note(b, note, 5, 1000);
@@ -137,10 +161,57 @@ begin
     begin perform public.delete_message(a, note); report := report || 'FAIL a voice note is forgotten while its audio remains'::text;
     exception when others then report := report || 'PASS a voice note is not forgotten while its audio remains'::text; end;
     report := report || (case when (select array_agg(question_id order by at) from public.messages where question_id is not null) = array['school', 'food'] then 'PASS' else 'FAIL' end || ' a swap leaves its line in the chat');
+    select jsonb_array_length(public.moments(b)) into n;
+    report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' cannot read another family''s moments');
+    begin perform public.find_passages(b, flat, '["hello"]', '[]'); report := report || 'FAIL can search another family'::text;
+    exception when others then report := report || 'PASS cannot search another family'::text; end;
+    begin perform public.count_search(b); report := report || 'FAIL can use up another family''s searches'::text;
+    exception when others then report := report || 'PASS cannot use up another family''s searches'::text; end;
+    begin perform public.claim_passages(b); report := report || 'FAIL can take another family''s words to prepare'::text;
+    exception when others then report := report || 'PASS cannot take another family''s words to prepare'::text; end;
+    begin perform public.save_passages(told, '[]'); report := report || 'FAIL can write what another family''s search finds'::text;
+    exception when others then report := report || 'PASS cannot write what another family''s search finds'::text; end;
+    select (select count(*) from public.chapters) + (select count(*) from public.chapter_lines) into n;
+    report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' cannot read another family''s book');
+    begin perform public.claim_chapter(b); report := report || 'FAIL can take another family''s chapter to write'::text;
+    exception when others then report := report || 'PASS cannot take another family''s chapter to write'::text; end;
+    begin perform public.save_chapter(told, '[]'); report := report || 'FAIL can write another family''s chapter'::text;
+    exception when others then report := report || 'PASS cannot write another family''s chapter'::text; end;
+    begin perform public.leave_out(told, true); report := report || 'FAIL can leave out another family''s chapter'::text;
+    exception when others then report := report || 'PASS cannot leave out another family''s chapter'::text; end;
+    begin update public.chapters set left_out = true; report := report || 'FAIL can change a chapter except through its functions'::text;
+    exception when others then report := report || 'PASS cannot change a chapter except through its functions'::text; end;
+    begin perform 1 from public.passages; report := report || 'FAIL can read what search has prepared'::text;
+    exception when others then report := report || 'PASS cannot read what search has prepared'::text; end;
+    begin perform 1 from public.searches; report := report || 'FAIL can see how much others search'::text;
+    exception when others then report := report || 'PASS cannot see how much others search'::text; end;
+    begin perform public.stop_invites(b); report := report || 'FAIL can stop another family''s invites'::text;
+    exception when others then report := report || 'PASS cannot stop another family''s invites'::text; end;
+    begin perform public.leave_family(b); report := report || 'FAIL can leave a family they are not in'::text;
+    exception when others then report := report || 'PASS cannot leave a family they are not in'::text; end;
+    begin perform public.remove_member(b, bob_person); report := report || 'FAIL can remove someone from another family'::text;
+    exception when others then report := report || 'PASS cannot remove someone from another family'::text; end;
+    begin perform public.delete_family(b, 'Bobs'); report := report || 'FAIL can delete another family'::text;
+    exception when others then report := report || 'PASS cannot delete another family'::text; end;
+    begin update public.families set deleting = true; report := report || 'FAIL can mark a family for deleting'::text;
+    exception when others then report := report || 'PASS cannot mark a family for deleting'::text; end;
+    begin perform public.set_language(b, 'Tamil'); report := report || 'FAIL can choose a language in another family'::text;
+    exception when others then report := report || 'PASS cannot choose a language in another family'::text; end;
+    begin update public.members set language = 'Tamil'; report := report || 'FAIL can change a language except through its function'::text;
+    exception when others then report := report || 'PASS cannot change a language except through its function'::text; end;
     ours := public.invite_link(a);
+    begin perform public.leave_family(a); report := report || 'FAIL the last member can leave'::text;
+    exception when others then report := report || 'PASS the last member cannot leave'::text; end;
 
     perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
     perform public.accept_invite(ours, gran);
+    select person_id into ann_person from public.members where user_id = ann;
+    perform public.set_language(a, 'Tamil');
+    report := report || (case when (select language from public.members where user_id = cat) = 'Tamil' and (select language from public.members where user_id = ann) is null then 'PASS' else 'FAIL' end || ' choosing a language changes nobody else''s');
+    begin perform public.remove_member(a, ann_person); report := report || 'FAIL a later member can remove the first'::text;
+    exception when others then report := report || 'PASS a later member cannot remove the first'::text; end;
+    begin perform public.delete_family(a, 'Anns'); report := report || 'FAIL a later member can delete the family'::text;
+    exception when others then report := report || 'PASS a later member cannot delete the family'::text; end;
     report := report || (case when (select count(*) from public.messages where family_id = a) = 4 then 'PASS' else 'FAIL' end || ' someone who joins reads the whole chat');
     begin perform public.delete_message(a, said); report := report || 'FAIL can delete what someone else in the family wrote'::text;
     exception when others then report := report || 'PASS cannot delete what someone else in the family wrote'::text; end;
@@ -153,11 +224,44 @@ begin
     select count(*) into n from public.families;
     report := report || (case when n = 1 then 'PASS' else 'FAIL' end || ' anyone signed in can start a family, and sees only that one');
 
+    -- Removing, leaving and deleting, in the first family.
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
+    ours := public.invite_link(a);
+    perform public.remove_member(a, gran);
+    perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
+    select (select count(*) from public.people) + (select count(*) from public.stories) + (select count(*) from public.messages) + (select count(*) from storage.objects) into n;
+    report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' someone removed sees nothing any more');
+    begin perform public.accept_invite(ours, gran); report := report || 'FAIL someone removed can come back with an old invite'::text;
+    exception when others then report := report || 'PASS someone removed cannot come back with an old invite'::text; end;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
+    report := report || (case when (select count(*) from public.messages where family_id = a) = 4 and (select count(*) from public.people where id = gran) = 1 then 'PASS' else 'FAIL' end || ' their card and the family''s messages stay');
+    ours := public.invite_link(a);
+    perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
+    perform public.accept_invite(ours, gran);
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
+    perform public.leave_family(a);
+    report := report || (case when (select count(*) from public.families where id = a) = 0 then 'PASS' else 'FAIL' end || ' someone who left sees nothing any more');
+    perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
+    begin perform public.delete_family(a, 'Wrong'); report := report || 'FAIL a family is deleted without its name'::text;
+    exception when others then report := report || 'PASS a family is not deleted without its name'::text; end;
+    delete from storage.objects where bucket_id = 'stories' and split_part(name, '/', 1) in (a::text, b::text); get diagnostics n = row_count;
+    report := report || (case when jsonb_array_length(public.delete_family(a, 'anns ')) = 3 - n and exists (select 1 from public.families where id = a) then 'PASS' else 'FAIL' end || ' the first member''s role passes on, and a family is not forgotten while its audio remains');
+    delete from storage.objects where split_part(name, '/', 1) in (a::text, b::text); -- takes only this family's, or the count below is wrong
+    report := report || (case when public.delete_family(a, 'Anns') = '[]' then 'PASS' else 'FAIL' end || ' then the family is deleted');
+    set local role none;
+    select (select count(*) from public.families where id = a) + (select count(*) from public.people where family_id = a) + (select count(*) from public.stories where family_id = a) + (select count(*) from public.messages where family_id = a)
+      + (select count(*) from public.members where family_id = a) + (select count(*) from storage.objects where split_part(name, '/', 1) = a::text) into n;
+    report := report || (case when n = 0 and (select count(*) from storage.objects where split_part(name, '/', 1) = b::text) = 4 then 'PASS' else 'FAIL' end || ' nothing of it is left, and the other family keeps its audio');
+    report := report || (case when (select sum(seconds) from public.usage where family_id = a) > 0 then 'PASS' else 'FAIL' end || ' deleting a family gives no minutes back');
+
     set local role anon;
     perform set_config('request.jwt.claims', '{"role":"anon"}', true);
     seen := public.read_invite(link);
-    report := report || (case when seen ->> 'family' = 'Bobs' and seen -> 'people' = '[]' and seen ->> 'member' is null then 'PASS' else 'FAIL' end || ' a signed-out visitor sees only the family name on an invite');
+    report := report || (case when seen ->> 'family' = 'Bobs' and seen -> 'people' = '[]' and seen ->> 'member' is null and seen ->> 'language' is null then 'PASS' else 'FAIL' end || ' a signed-out visitor sees only the family name on an invite');
     report := report || (case when public.read_invite('made-up') is null then 'PASS' else 'FAIL' end || ' a made-up invite shows nothing');
+    begin perform public.set_language(b, 'Tamil'); report := report || 'FAIL a signed-out visitor can choose a language'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot choose a language'::text; end;
     begin perform 1 from public.people; report := report || 'FAIL a signed-out visitor can read people'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot read people'::text; end;
     begin perform 1 from public.stories; report := report || 'FAIL a signed-out visitor can read stories'::text;
@@ -172,6 +276,16 @@ begin
     exception when others then report := report || 'PASS a signed-out visitor cannot write in a chat'::text; end;
     select count(*) into n from storage.objects;
     report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' a signed-out visitor cannot play audio');
+    begin perform 1 from public.chapters; report := report || 'FAIL a signed-out visitor can read a book'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot read a book'::text; end;
+    begin perform public.leave_out(told, true); report := report || 'FAIL a signed-out visitor can leave out a chapter'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot leave out a chapter'::text; end;
+    begin perform public.moments(b); report := report || 'FAIL a signed-out visitor can read moments'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot read moments'::text; end;
+    begin perform public.find_passages(b, null, '["hello"]', '[]'); report := report || 'FAIL a signed-out visitor can search'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot search'::text; end;
+    begin perform public.delete_family(b, 'Bobs'); report := report || 'FAIL a signed-out visitor can delete a family'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot delete a family'::text; end;
     begin perform public.create_family('Nobodys', 'Hindi', 'Nobody'); report := report || 'FAIL a signed-out visitor can start a family'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot start a family'::text; end;
     begin perform public.accept_invite(link, bob_person); report := report || 'FAIL a signed-out visitor can join'::text;

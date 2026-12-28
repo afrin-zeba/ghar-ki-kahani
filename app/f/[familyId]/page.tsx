@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PhotoLine } from "@/components/PhotoLine";
 import { getFamily } from "@/lib/family";
 
-export default async function LinePage({ params }: { params: Promise<{ familyId: string }> }) {
+export default async function LinePage({ params, searchParams }: { params: Promise<{ familyId: string }>; searchParams: Promise<{ view?: string }> }) {
   const family = await getFamily((await params).familyId);
   if (!family.questions.length) {
     return (
@@ -13,5 +13,5 @@ export default async function LinePage({ params }: { params: Promise<{ familyId:
       </main>
     );
   }
-  return <PhotoLine family={family} />;
+  return <PhotoLine family={family} asList={(await searchParams).view === "list"} />;
 }

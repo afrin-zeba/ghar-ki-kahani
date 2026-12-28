@@ -13,7 +13,7 @@ const keep = (name: string, rows: unknown[]) => { writeFileSync(join(folder, `${
 
 const ORDER: Record<string, string[]> = {
   families: ["id"], people: ["id"], relationships: ["family_id", "from_id", "to_id"], members: ["family_id", "user_id"], invites: ["token"],
-  stories: ["id"], segments: ["story_id", "n"], events: ["story_id", "n"], usage: ["day", "family_id"], questions: ["family_id", "week", "question_id"], messages: ["family_id", "id"],
+  stories: ["id"], segments: ["story_id", "n"], events: ["story_id", "n"], usage: ["day", "family_id"], questions: ["family_id", "week", "question_id"], messages: ["family_id", "id"], chapters: ["story_id"], chapter_lines: ["story_id", "n"],
 };
 const sounds: [folder: string, path: string, id: string][] = [];
 for (const [table, by] of Object.entries(ORDER)) {

@@ -1,5 +1,7 @@
 # Architecture
 
+**Purpose:** How the app is put together, which services it uses, and why.
+
 Agreed direction, plan approved 26 Dec 2026. The UI is built and frozen: existing screens keep their look and layout.
 
 ## Tech stack
@@ -7,7 +9,7 @@ Agreed direction, plan approved 26 Dec 2026. The UI is built and frozen: existin
 | Need | Choice | Why |
 |---|---|---|
 | Website and server | Next.js (App Router, TypeScript) on Netlify, free plan | One codebase, no separate backend |
-| Database, sign-in, audio files | Supabase, Mumbai region, free plan | Postgres, auth, private storage and vector search in one place |
+| Database, sign-in, audio files | Supabase, Mumbai region, free plan | Postgres, auth, private storage and search in one place |
 | Background work | An open page asks for the next step; resumed when someone opens the app | No scheduled jobs and no queue service |
 | Styling and animation | CSS Modules and CSS animation; Three.js for the photo line and record player | Real light, bending paper and shadows need 3D. Loaded only on those screens. |
 | AI | Sarvam only | See below |
@@ -41,7 +43,7 @@ uploading -> uploaded -> transcribing -> translating -> ready
 
 - **uploaded:** check the daily limits, then save a Saaras job ID and start the job.
 - **transcribing:** check the job. When done, save the original text, speakers, times and detected language.
-- **translating:** 105B translates a group of paragraphs at a time, then returns title, summary and events as JSON. Search vectors are added in 007.
+- **translating:** 105B translates a group of paragraphs at a time, then returns title, summary and events as JSON. Once a story is ready, `embeddinggemma-2` makes its paragraphs searchable, 20 at a time, without holding the story up.
 
 Netlify stops ordinary requests after 30 seconds, so each step is kept short, and any open page of the family asks for the next one. If everyone leaves, the next member to open the app resumes from the last saved step. Each step claims the row for 60 seconds first, so two people cannot pay for the same step twice. The transcript is saved before the LLM runs, so an LLM failure never pays for transcription again.
 
@@ -53,9 +55,9 @@ Netlify stops ordinary requests after 30 seconds, so each step is kept short, an
 
 ## Data model
 
-`supabase/setup.sql` holds the first group, `supabase/stories.sql` the stories `supabase/questions.sql` the weekly questions and `supabase/chat.sql` the chat:
+`supabase/setup.sql` holds the first group, `supabase/stories.sql` the stories, `supabase/questions.sql` the weekly questions, `supabase/chat.sql` the chat, `supabase/memories.sql` the timeline, search and leaving, `supabase/book.sql` the book, `supabase/own-language.sql` each person's question language, `supabase/written.sql` every recording told as a story, and `supabase/retold.sql` only has them written again:
 
-- `families` (name, language), `members` (user, family, linked person), `invites` (token, expiry)
+- `families` (name, language), `members` (user, family, linked person, question language once chosen), `invites` (token, expiry)
 - `people`: tree cards, separate from accounts, so babies, elders and late grandparents can exist without logging in
 - `relationships`: `parent_of` or `partner_of`
 - `questions` (family, week, question id from the fixed list, when asked, whether it is that week's current one), one current per family and week. The text lives in the code.
@@ -63,6 +65,7 @@ Netlify stops ordinary requests after 30 seconds, so each step is kept short, an
 - `segments` (voice label, person, start, end, original text, English text)
 - `messages` (family, who sent it, when, and one of: words, a voice note, or a changed question). Ready stories are added to the chat when it is shown, not stored in it.
 - `events` (title, date as spoken, place, segment), `usage` (seconds sent to Sarvam per family per day)
+- `chapters` (one for each recording: whether its story is written, and whether it is left out of the book) and `chapter_lines` (each written part, and the spoken paragraphs it covers)
 
 **Access:** every table carries `family_id`, and row-level security lets members read only their own family. Foreign keys include `family_id`, so rows cannot point across families. The same rules cover writes and the audio folder, so the website never holds the all-powerful Supabase key. Creating a family and accepting an invite run as small database functions, because the person is not a member yet. Audio is private and served with signed URLs that expire.
 
@@ -82,8 +85,19 @@ scripts/backup.ts     npm run backup, run on the owner's Mac
 
 ## Free hosting limits
 
-- **Supabase:** no automatic backups; pauses after about a week without activity; 1 GB of files; 50 MB per file.
+- **Supabase:** no automatic backups; pauses after about a week without activity; 1 GB of files; 50 MB per file. Its built-in email reaches only your own Supabase team, so 003 connects a sender.
 - **Netlify:** 300 credits a month. If they run out, the site pauses until the next month. Test locally and on previews; publish finished features only.
+
+## Learned the hard way
+
+- Next.js reuses an identical read within one page load. Writing and then reading the same thing back returns the old answer, so `open_week` returns what it saved.
+- `router.refresh()` can restart something that is playing. `RecordPlayer` and `Scrapbook` keep what they opened with.
+- `family.joined` is missing on the sample family. That is how the code tells sample from real.
+- Days are counted in India time: `today()` in SQL.
+- Supabase sends 8-digit codes. The app accepts 6 to 10.
+- Send `cache-control: max-age=0` with uploads, or a deleted voice note can still play from a cache.
+- `scripts/backup.ts` lists its tables by hand. Add new ones there, and grant them to `service_role` in the SQL, or the backup misses them.
+- Sarvam 105B sometimes skips a line or copies the original back. `lib/sarvam.ts` checks and asks again.
 
 ## Build order
 
@@ -94,11 +108,12 @@ Features and their status are in [README.md](README.md). What each one covers:
 - **005 weekly question:** the fixed list, one a week, created when the first person opens the app that week. Anyone can swap it. Questions translated once and saved in the code.
 - **006 family chat:** live messages and voice notes.
 - **007 timeline and search:** plus leaving, removing members, cancelling invites, deleting a family. The pilot starts after this.
-- **008 year-end book:** one web book per person, only from their own stories, printable to PDF.
+- **008 year-end book:** one web book per person, only from their own stories, printable to PDF. No table of books.
+- **010 told as a story:** Sarvam retells each run of the teller's paragraphs (`chapter_lines`), checked in `lib/chapters.ts`. The scrapbook and the book show it. Listen and search keep the words as spoken.
 
 ## Verification
 
-- **Privacy:** two test families; a member of A cannot read B's rows, open B's audio or write to B, tried directly against the database. Repeat after 004, 006 and 007.
+- **Privacy:** two test families; a member of A cannot read B's rows, open B's audio or write to B, tried directly against the database. Repeat after 004, 006, 007 and 008.
 - **Failure:** stop processing at each step; the story finishes later with no duplicate segments or second transcription job.
 - **Real phones:** record and play on one iPhone and one Android, including a lost connection during upload.
 - **Before the pilot:** the full journey with two people, and a restore from a backup.

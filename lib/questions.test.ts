@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { families } from "./fixtures.ts";
 import { words } from "./question-words.ts";
-import { LANGUAGES, plan, questions as all, swapWeek, weekOf, type Ask } from "./questions.ts";
+import { ahead, LANGUAGES, plan, questions as all, swapWeek, weekOf, type Ask } from "./questions.ts";
 import { inScript } from "./sarvam.ts";
 
 const { questions, unasked: moreQuestions, stories } = families.saxena;
@@ -28,6 +28,11 @@ test("every story belongs to a question that was asked", () => {
 const start = "2026-01-01T06:30:00Z"; // a Thursday, noon in India
 const at = (week: number, minute = 0) => new Date(Date.parse(start) + week * 6048e5 + minute * 6e4).toISOString();
 const ask = (id: string, week: number, current = true, minute = 0): Ask => ({ id, week, current, at: at(week, minute) });
+
+test("what is still to come is locked, next week's first, and never hangs twice", () => {
+  assert.deepEqual(ahead([all[0]], all.slice(1, 4)).map((q) => [q.id, q.week, q.locked]), [["radio", "Next week", true], ["wedding", "Coming soon", true], ["mango", "Coming soon", true]]);
+  assert.deepEqual(ahead(all, all.slice(1)), []);
+});
 
 test("weeks change at midnight in India, on the weekday the family was created", () => {
   assert.equal(weekOf("2026-01-07T18:29:59Z", start), 0);

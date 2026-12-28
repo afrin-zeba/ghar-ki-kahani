@@ -1,4 +1,4 @@
--- Families and sign-in (specs/003-families). Paste into Supabase's SQL editor and run once.
+-- Families and sign-in (specs/003-family-sign-in.md). Paste into Supabase's SQL editor and run once.
 
 begin;
 

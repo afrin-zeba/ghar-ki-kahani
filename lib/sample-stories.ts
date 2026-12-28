@@ -12,6 +12,12 @@ export const sampleStories: Story[] = [
     "language": "Hindi",
     "audio": "/sample/pehli-salary.m4a",
     "durationSeconds": 18,
+    "written": [
+      { "text": "My first salary came in an envelope. Eight hundred and fifty rupees. On the bus I counted it, and then I counted it again, and then once more, three times in all." },
+      { "text": "I did not go straight home. First I went to Hazratganj, and there I bought a green saree for my mother. It cost a hundred and forty rupees." },
+      { "text": "And what did Maa do? She scolded me for wasting money." },
+      { "text": "Then she wore that same saree at every festival." }
+    ],
     "segments": [
       {
         "start": 0.0,
@@ -60,6 +66,13 @@ export const sampleStories: Story[] = [
     "language": "Hindi",
     "audio": "/sample/scooter.m4a",
     "durationSeconds": 17,
+    "written": [
+      { "text": "There were three of us, and there was one scooter. Then someone said, 'Let's go to Agra.' So we went." },
+      { "text": "We were still on the way when the tyre went flat." },
+      { "text": "It was a dhaba owner who saved us. He fed us that night, and he got the tyre mended too." },
+      { "text": "And so it was five in the morning when we saw the Taj Mahal." },
+      { "text": "It never looked that beautiful again." }
+    ],
     "segments": [
       {
         "start": 0.0,
@@ -100,6 +113,11 @@ export const sampleStories: Story[] = [
     "language": "Hindi",
     "audio": "/sample/radio.m4a",
     "durationSeconds": 18,
+    "written": [
+      { "text": "In our whole mohalla there was only one radio, and it was in our house. So when evening came, the whole lane came too, and sat in our courtyard." },
+      { "text": "Wednesdays were special. On Wednesdays there was a programme of songs, and on that day nobody cooked on time." },
+      { "text": "And the radio itself? My father kept it covered with a cloth, as if it were the youngest child in the house." }
+    ],
     "segments": [
       {
         "start": 0.0,
@@ -123,7 +141,6 @@ export const sampleStories: Story[] = [
     "events": [
       {
         "title": "The mohalla's only radio",
-        "year": 1953,
         "dateText": "when I was about ten",
         "place": "Bareilly",
         "segment": 0
@@ -141,6 +158,13 @@ export const sampleStories: Story[] = [
     "language": "Hindi",
     "audio": "/sample/shaadi.m4a",
     "durationSeconds": 18,
+    "written": [
+      { "text": "Before our wedding there was only one photo. So it was on the wedding day itself that I saw your Dada for the first time." },
+      { "text": "And he? He had forgotten his glasses." },
+      { "text": "Later he told me that I was completely blurry to him." },
+      { "text": "'Good,' I said. 'If you had seen me clearly, you might have run away.'" },
+      { "text": "He laughed so much." }
+    ],
     "segments": [
       {
         "start": 0.0,
@@ -182,6 +206,12 @@ export const sampleStories: Story[] = [
     "language": "Hindi",
     "audio": "/sample/aam.m4a",
     "durationSeconds": 10,
+    "written": [
+      { "text": "Next door to us there was an orchard, and in the summer holidays we four cousins used to go there to steal mangoes." },
+      { "text": "There was a guard, but we were lucky. He was always asleep." },
+      { "text": "It was only years later that we found out." },
+      { "text": "He was only pretending." }
+    ],
     "segments": [
       {
         "start": 0.0,
@@ -215,6 +245,12 @@ export const sampleStories: Story[] = [
     "language": "Hindi",
     "audio": "/sample/hostel.m4a",
     "durationSeconds": 12,
+    "written": [
+      { "text": "In our hostel, the food was such that you had to ask what the vegetable was." },
+      { "text": "So we found our own way. We took the clothes iron, we turned it upside down, and on it we cooked noodles." },
+      { "text": "And the warden? He could only smell it." },
+      { "text": "We were never caught." }
+    ],
     "segments": [
       {
         "start": 0.0,
@@ -249,6 +285,12 @@ export const sampleStories: Story[] = [
     "language": "Hindi",
     "audio": "/sample/seekh.m4a",
     "durationSeconds": 13,
+    "written": [
+      { "text": "My father used to say, 'When you help someone, don't keep an account of it.'" },
+      { "text": "Now, once I lent a friend some money. And I reminded her about it every day." },
+      { "text": "The money came back." },
+      { "text": "The friendship did not." }
+    ],
     "segments": [
       {
         "start": 0.0,
@@ -282,6 +324,12 @@ export const sampleStories: Story[] = [
     "language": "English",
     "audio": "/sample/baarat.m4a",
     "durationSeconds": 13,
+    "written": [
+      { "text": "There I was on the horse, on the way to my own wedding, with the band in front of me. And the band took a wrong turn." },
+      { "text": "What could I do? I was on the horse. I had no choice but to follow them." },
+      { "text": "So we arrived, and we danced, for ten whole minutes, outside somebody else's wedding." },
+      { "text": "They gave us sweets. And directions." }
+    ],
     "segments": [
       {
         "start": 0.0,

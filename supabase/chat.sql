@@ -1,4 +1,4 @@
--- Family chat (specs/006-family-chat). Paste into Supabase's SQL editor after questions.sql and run once.
+-- Family chat (specs/006-family-chat.md). Paste into Supabase's SQL editor after questions.sql and run once.
 
 begin;
 

@@ -1,10 +1,13 @@
 # Working in this repo
 
-1. **Spec first.** No feature code without an approved `specs/NNN-name/spec.md`. Order and status: `specs/README.md`.
+1. **Spec first.** No feature code without an approved `specs/NNN-name.md`. Order and status: `specs/README.md`.
 2. **Ponytail always.** Use the `ponytail` skill for every coding task: the smallest complete change, no code "for later".
 3. **Read before building:** `specs/product.md`, `specs/architecture.md`, and the feature's own spec.
 4. **Spec and code agree.** If building shows the spec is wrong, change the spec in the same piece of work and say so.
 5. **Checks:** `npm run check` (types, tests, build). For UI, also look at it at 375px and 1280px wide.
+6. **SQL is only added.** Never edit a file in `supabase/` that has run on the live database; add a new one. `privacy-test.sql` changes with each.
+7. **SQL before merging.** The owner runs a new SQL file on the live database first, then the privacy test. Merged first, family pages break.
+8. **`main` is live.** Pushing to it changes the real site, so work on a branch.
 
 ## Ask first
 
