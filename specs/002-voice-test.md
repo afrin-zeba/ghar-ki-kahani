@@ -1,5 +1,7 @@
 # 002: prove Sarvam on real voices
 
+**Purpose:** Tests whether Sarvam understands elders' real voices before we rely on it.
+
 Before building on Sarvam, find out whether it understands this family's elders. Nothing changes in the app. The result is a page the owner can listen to and judge.
 
 ## What the owner does

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { startStory } from "@/app/actions";
+import { inLanguage } from "@/lib/language";
 import type { Family } from "@/lib/types";
 import { Asked } from "./Asked";
+import { Language } from "./Language";
 import { People } from "./People";
 import { upload } from "./upload";
 import { clock, useMic } from "./useMic";
@@ -30,6 +32,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
   const { asked, unasked } = useWeek(family);
   // Chosen once: a swap while someone records must not change what they are answering.
   const [question] = useState(() => [...asked, ...unasked].find((q) => q.id === questionId) ?? asked.at(0));
+  const [language, setLanguage] = useState(family.language ?? "Hindi"); // for this page only, to show someone else the question
   const [who, setWho] = useState(startWith);
   const [agreed, setAgreed] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -116,7 +119,8 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
         <header>
           <p className="muted">{question ? question.week || "Not asked yet" : "Any story"}</p>
           <h1>{question?.title ?? "Tell a story"}</h1>
-          {question && <Asked question={question} className={styles.asked} />}
+          {question && <Asked question={inLanguage(language, question)} className={styles.asked} />}
+          {question && <div className={styles.language}><Language label="Show this question in" value={language} onChange={(e) => setLanguage(e.target.value)} /></div>}
         </header>
 
         {clip ? (

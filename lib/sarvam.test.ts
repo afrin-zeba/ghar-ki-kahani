@@ -30,8 +30,10 @@ test("batches keep every paragraph, in order, even one over the limit", () => {
 
 test("events that point at no paragraph are dropped", () => {
   const e = (title: string, paragraph: number) => ({ title, dateText: "", place: "", paragraph });
-  assert.deepEqual(real([e("kept", 1), e("too far", 2), e("before", -1), e("half", 0.5), e(" ", 0)], 2).map((x) => x.title), ["kept"]);
-  assert.deepEqual(real(undefined, 2), []);
+  assert.deepEqual(real([e("kept", 1), e("too far", 2), e("before", -1), e("half", 0.5), e(" ", 0)], ["one", "two"]).map((x) => x.title), ["kept"]);
+  assert.deepEqual(real(undefined, ["one"]), []);
+  const dated = (dateText: string) => real([{ ...e("kept", 0), dateText }], ["It was 1971."])[0].dateText;
+  assert.deepEqual([dated("1971"), dated("in college"), dated("1972")], ["1971", "in college", ""]);
 });
 
 test("a paragraph that is empty or still in Hindi is refused", () => {

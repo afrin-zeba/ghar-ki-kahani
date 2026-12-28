@@ -24,13 +24,30 @@ export type Segment = {
   personId?: string;
 };
 
+/** A paragraph to read. `by`: who said it, when that is not the teller. */
+export type Paragraph = { text: string; by?: string };
+
 export type FamilyEvent = {
   title: string;
-  year?: number; // missing when nobody said when
+  year?: number; // only when someone typed it. lib/years.ts reads the rest from dateText
   dateText: string;
   place: string;
   segment: number; // the paragraph this came from
 };
+
+/** One story as it stands in its teller's book. */
+export type Chapter = {
+  story: Story;
+  question: Question;
+  year?: number;
+  when: string;
+  place: string;
+  state: "ready" | "writing" | "waiting"; // waiting: until tomorrow, a daily limit was reached
+  leftOut: boolean;
+};
+
+/** A moment on the timeline. */
+export type Moment = FamilyEvent & { storyId: string; questionId: string; tellerId: string; when?: string };
 
 export type Story = {
   id: string;
@@ -44,7 +61,8 @@ export type Story = {
   lang?: string; // for screen readers, such as "ta"
   audio: string;
   durationSeconds: number;
-  segments: Segment[];
+  segments: Segment[]; // the exact words
+  written?: Paragraph[]; // told as a story. Missing until the words are loaded
   events: FamilyEvent[];
   isNew?: boolean;
   mine?: boolean; // the viewer recorded or told it, so may delete it
@@ -75,8 +93,10 @@ export type Family = {
   id: string;
   name: string;
   meId?: string;
-  working?: string; // the recordings still being written down
-  joined?: string[]; // people with an account. Missing on the sample family, which cannot be changed
+  language?: string; // this person's own for questions, or else the family's. Missing on the sample family, which is in Hindi
+  working?: string; // the recordings still being written down or made searchable, and stories still being written
+  deleting?: boolean; // someone began deleting it and has not finished
+  joined?: string[]; // people with an account, whoever joined first at the front. Missing on the sample family, which cannot be changed
   people: Person[];
   relationships: Relationship[];
   stories: Story[];

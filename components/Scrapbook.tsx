@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { pages, read } from "@/lib/chapters";
 import type { Family, Question, Story } from "@/lib/types";
 import { Overlay } from "./Overlay";
 import styles from "./Scrapbook.module.css";
@@ -15,8 +16,8 @@ export function Scrapbook({ family, question, story, onClose, listenHref }: { fa
   const [swipe, setSwipe] = useState<number>();
   const teller = family.people.find((p) => p.id === story.speakerId)!;
   const event = story.events[0];
+  const [text] = useState(() => pages(read(story))); // stays as it was opened, or its pages would change under the reader
 
-  // shortcut: one paragraph per page, clipped if very long; split by length once real transcripts arrive.
   const faces: ReactNode[] = [
     <div key="cover" className={styles.coverIn}>
       <span className={styles.plate}><span>{question.title}</span></span>
@@ -30,10 +31,11 @@ export function Scrapbook({ family, question, story, onClose, listenHref }: { fa
       <h2>{story.title}</h2>
       <p className={styles.lead}>{story.summary}</p>
     </div>,
-    ...story.segments.map((s, i) => <div key={i} className={styles.prose}><p className={i ? undefined : styles.first}>{s.by && <b>{s.by}: </b>}{s.textEn}</p></div>),
+    ...text.map((page, i) => <div key={i} className={styles.prose}>{page.map((p, k) => <p key={k} className={i || k ? undefined : styles.first} style={{ "--k": k } as CSSProperties}>{p.by && <b>{p.by}: </b>}{p.text}</p>)}</div>),
     <div key="teller" className={styles.centre}>
       <p className={styles.sign}>{teller.familyName}</p>
       <p>{story.language === "English" ? "Told in English." : `Told in ${story.language}, translated to English.`}</p>
+      {family.joined && <p>Written from the recording, with help from Sarvam AI.</p>}
       <Link href={listenHref} scroll={false} replace className={styles.listen}>Hear {teller.familyName}&rsquo;s own voice</Link>
     </div>,
   ];
@@ -58,7 +60,11 @@ export function Scrapbook({ family, question, story, onClose, listenHref }: { fa
     if (swipe === undefined) return;
     const dx = e.clientX - swipe;
     setSwipe(undefined);
-    if (Math.abs(dx) > 45) turn(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 45) return turn(dx < 0 ? 1 : -1);
+    const on = e.target as Element;
+    if (Math.abs(dx) > 8 || e.button || !on.closest(`.${styles.face}`) || on.closest("a")) return;
+    // A tap on the right side turns forward, on the left side back. A closed book opens wherever it is tapped.
+    turn(face === 0 || (face !== end && e.clientX > innerWidth / 2) ? 1 : -1);
   };
 
   return (
@@ -71,7 +77,7 @@ export function Scrapbook({ family, question, story, onClose, listenHref }: { fa
               return (
                 <div key={leaf} className={styles.leaf} data-turned={turned || undefined} style={{ transform: `translateZ(${(turned ? leaf : -leaf) * 1.5}px) rotateY(${turned ? -180 : 0}deg)` }}>
                   {[leaf * 2, leaf * 2 + 1].map((i) => (
-                    <div key={i} className={`${styles.face} ${i % 2 ? styles.back : styles.front} ${i === 0 || i === end ? styles.cover : ""}`} inert={spreadOf(i) !== spreadOf(face)}>
+                    <div key={i} className={`${styles.face} ${i % 2 ? styles.back : styles.front} ${i === 0 || i === end ? styles.cover : ""}`} inert={spreadOf(i) !== spreadOf(face)} data-now={i === face || undefined}>
                       {faces[i]}
                     </div>
                   ))}

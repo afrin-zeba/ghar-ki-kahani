@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type * as Three from "three";
 import { calm, plasterTexture, runStage, woodTexture, type THREE } from "@/lib/stage";
-import type { Family } from "@/lib/types";
+import { ahead } from "@/lib/questions";
+import type { Family, Question } from "@/lib/types";
+import { Views } from "./Views";
 import { useWeek } from "./Week";
 import styles from "./PhotoLine.module.css";
 
@@ -53,7 +55,7 @@ function makeClip(three: THREE, wood: Three.Material, steel: Three.Material) {
   return clip;
 }
 
-/** The picture on slightly aged paper with a thin border. */
+/** The picture on slightly aged paper with a thin border. `load` fetches it, once: they are large, and most hang out of sight. */
 function printTexture(three: THREE, src: string, sharpness: number) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 918 });
   const c = canvas.getContext("2d")!;
@@ -64,20 +66,22 @@ function printTexture(three: THREE, src: string, sharpness: number) {
   texture.anisotropy = sharpness;
   const image = new Image();
   image.onload = () => { c.drawImage(image, 28, 28, 1224, 862); texture.needsUpdate = true; };
-  image.src = src;
-  return texture;
+  return { texture, load: () => { if (!image.src) image.src = src; } };
 }
 
-export function PhotoLine({ family }: { family: Family }) {
-  const { asked } = useWeek(family);
-  // The same array while nothing changed, or every refresh of the page would hang the line again.
-  const questions = useMemo(() => asked, [asked.map((q) => q.id + q.week).join()]);
+export function PhotoLine({ family, asList }: { family: Family; asList: boolean }) {
+  const { asked, unasked } = useWeek(family);
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const move = useRef({ go: (_: number) => {}, open: (_: number) => {} });
   const [current, setCurrent] = useState(0);
-  const [list, setList] = useState(false);
+  const [list, setList] = useState(asList);
   const [leaving, setLeaving] = useState(false);
+  // The line runs in time: from this week, to the right what is to come, to the left what has been. A list starts with what can be opened.
+  const soon = ahead(asked, unasked);
+  const hung: (Question & { locked?: boolean })[] = list ? [...asked, ...soon] : [asked[0], ...soon, ...asked.slice(1).reverse()];
+  // The same array while nothing changed, or every refresh of the page would hang the line again.
+  const questions = useMemo(() => hung, [hung.map((q) => q.id + q.week).join()]);
 
   useEffect(() => {
     const el = host.current;
@@ -100,6 +104,7 @@ export function PhotoLine({ family }: { family: Family }) {
     move.current.go = (i) => { target = clamp(Math.round(target) + Math.round(offset(i, Math.round(target)))); };
     move.current.open = (i) => {
       if (opening >= 0) return;
+      if (questions[i].locked) return move.current.go(i);
       const href = `/f/${family.id}/q/${questions[i].id}`;
       if (still) return router.push(href);
       move.current.go(i);
@@ -156,14 +161,15 @@ export function PhotoLine({ family }: { family: Family }) {
 
       const prints = questions.map((q, i) => {
         const group = new three.Group();
+        const { texture, load } = printTexture(three, q.print, renderer.capabilities.getMaxAnisotropy());
         const geometry = new three.PlaneGeometry(PRINT_W, PRINT_H, 26, 20);
         geometry.translate(0, -PRINT_H / 2 - 0.13, 0);
-        const paper = new three.Mesh(geometry, new three.MeshStandardMaterial({ map: printTexture(three, q.print, renderer.capabilities.getMaxAnisotropy()), roughness: 0.78, side: three.DoubleSide }));
+        const paper = new three.Mesh(geometry, new three.MeshStandardMaterial({ color: q.locked ? "#75695f" : "#fff", map: texture, roughness: 0.78, side: three.DoubleSide }));
         paper.castShadow = paper.receiveShadow = true;
         paper.userData.index = i;
         group.add(paper, clip.clone());
         scene.add(group);
-        return { group, paper, flat: Float32Array.from(geometry.attributes.position.array), swing: 0, swingV: 0, lag: 0, lagV: 0, lift: 0 };
+        return { group, paper, load, flat: Float32Array.from(geometry.attributes.position.array), swing: 0, swingV: 0, lag: 0, lagV: 0, lift: 0 };
       });
 
       // Dust drifting through the lamp light.
@@ -207,6 +213,7 @@ export function PhotoLine({ family }: { family: Family }) {
             const x = offset(i, pos) * SPACING;
             p.group.visible = Math.abs(x) < 13;
             if (!p.group.visible) return;
+            if (Math.abs(offset(i, target)) < 2.6) p.load();
             if (!still) {
               // Drag from the air: prints trail behind the clip, the paper's free edge trails further.
               [p.swing, p.swingV] = spring(dt, p.swing, p.swingV, Math.max(-0.34, Math.min(0.34, speed * 0.085)), 46, 5.4);
@@ -312,34 +319,37 @@ export function PhotoLine({ family }: { family: Family }) {
     <main className={`${styles.page} ${leaving ? styles.leaving : ""}`} data-list={list || undefined}>
       <header className={styles.head}>
         <h1>The {family.name} family</h1>
-        <div className={styles.toggle} role="group" aria-label="View">
-          <button type="button" aria-pressed={!list} onClick={() => setList(false)}>Line</button>
-          <button type="button" aria-pressed={list} onClick={() => setList(true)}>List</button>
-        </div>
+        <Views familyId={family.id} at={list ? "list" : "line"} onPick={setList} />
       </header>
 
       {!list && <div className={styles.stage} ref={host} />}
 
       <ul className={list ? styles.list : styles.captions}>
-        {questions.map((q, i) => (
-          <li key={q.id} data-on={i === current || undefined}>
-            <Link
-              href={`/f/${family.id}/q/${q.id}`}
-              onFocus={() => { if (!list) move.current.go(i); }}
-              onKeyDown={(e) => {
-                const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-                const next = by && e.currentTarget.closest("ul")!.querySelectorAll("a")[(i + by + questions.length) % questions.length];
-                if (next) { e.preventDefault(); next.focus(); }
-              }}
-              onClick={(e) => { if (!list && !e.metaKey && !e.ctrlKey) { e.preventDefault(); move.current.open(i); } }}
-            >
-              {list && <img src={q.print} alt="" width={1200} height={860} loading="lazy" />}
-              <span className={styles.week}>{q.week}</span>
-              <span className={styles.title}>{q.title}</span>
-              <span className={styles.count}>{count(q.id)}</span>
-            </Link>
-          </li>
-        ))}
+        {questions.map((q, i) => {
+          const shared = {
+            onFocus: () => { if (!list) move.current.go(i); },
+            onKeyDown: (e: KeyboardEvent<HTMLAnchorElement>) => {
+              const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+              const next = by && e.currentTarget.closest("ul")!.querySelectorAll("a")[(i + by + questions.length) % questions.length];
+              if (next) { e.preventDefault(); next.focus(); }
+            },
+            children: (
+              <>
+                {list && <img src={q.print} alt="" width={1200} height={860} loading="lazy" />}
+                <span className={styles.week}>{q.week}</span>
+                <span className={styles.title}>{q.title}</span>
+                <span className={styles.count}>{q.locked ? <><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg> Locked</> : count(q.id)}</span>
+              </>
+            ),
+          };
+          return (
+            <li key={q.id} data-on={i === current || undefined} data-locked={q.locked}>
+              {q.locked
+                ? <a role="link" aria-disabled="true" tabIndex={list ? -1 : 0} {...shared} />
+                : <Link href={`/f/${family.id}/q/${q.id}`} onClick={(e) => { if (!list && !e.metaKey && !e.ctrlKey) { e.preventDefault(); move.current.open(i); } }} {...shared} />}
+            </li>
+          );
+        })}
       </ul>
 
       {!list && (

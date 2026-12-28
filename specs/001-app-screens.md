@@ -1,14 +1,16 @@
 # 001: UI on sample data
 
+**Purpose:** How every screen looks and moves, built first with a made-up family.
+
 Every screen, clickable, using a fictional family. No accounts, saving, uploads or AI. Later features replace the sample data without rebuilding screens.
 
 **Third direction.** A flat photo wall was too basic and a hand-inked cartoon room was too childish. The owner asked for realistic, smooth and immersive, pointing to a [3D line of hanging prints](https://shutabug.com/shop/prints/its-2008-and-youre-watching-mtv) and a [scrapbook that opens](https://eswaryakotha.com/). We follow their finish and motion. All artwork is our own.
 
 ## The core journey
 
-1. **The line.** Illustrated prints hang from a line on wooden clips, one print per weekly question. Drag, scroll or use arrow keys; prints swing and bend with the movement and one settles in the middle.
+1. **The line.** Illustrated prints hang from a line on wooden clips, one print per weekly question. Drag, scroll or use arrow keys; prints swing and bend with the movement and one settles in the middle. The line is always full, and runs in time: this week in the middle, next week and "coming soon" to the right, earlier weeks to the left. What is still to come is dimmed and locked. *(Added 28 Dec 2026.)*
 2. **The question.** Tapping a print opens the question in clean cursive, with every story the family told in answer.
-3. **Read** opens a scrapbook: the cover swings open and pages turn. The story is in English. Pages hold words only, no pictures, so any story makes a complete book.
+3. **Read** opens a scrapbook: the cover swings open and pages turn. A tap on the right side turns forward, on the left side back. The story is in English. Pages hold words only, no pictures, so any story makes a complete book.
 4. **Listen** shows a record player: tap the disc, it leaves its sleeve and settles on the platter, the arm drops, and the original recording plays in the language it was spoken. Coming from the scrapbook's "own voice" button, the record starts by itself.
 
 ## Look
@@ -33,7 +35,7 @@ Every screen, clickable, using a fictional family. No accounts, saving, uploads 
 | Person | `/f/[family]/person/[id]` | Who they are and their stories |
 | Record | `/f/[family]/record` | Choose speaker, confirm consent, record, play back |
 | Family chat | `/f/[family]/chat` | Messages, voice notes, shared stories; swap this week's question for another |
-| Welcome, sign-up, create family, invite | `/`, `/start` | Step by step |
+| Welcome, sign-up, create family, invite | `/`, `/start` | Step by step. Home in the menu leads to `/` without signing out, and someone with a family sees "Open your family" there |
 | Join | `/join/sample` | Pick which person you are |
 
 The owner approved and froze this UI on 26 Dec 2026. Timeline and search are built with feature 007 and the book with 008, in the same look.

@@ -49,6 +49,10 @@ export const swapWeek = (asked: Question[], unasked: Question[], stories: Family
   };
 };
 
+/** What is still to come, locked until its week. Once all have been asked, nothing is. */
+export const ahead = (asked: Question[], unasked: Question[]) =>
+  unasked.filter((q) => !asked.some((a) => a.id === q.id)).map((q, i) => ({ ...q, week: i ? "Coming soon" : "Next week", locked: true }));
+
 export type Ask = { id: string; week: number; current: boolean; at: string };
 
 const day = (at: string) => Date.parse(new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })) / 864e5;

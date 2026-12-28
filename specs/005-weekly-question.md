@@ -1,5 +1,7 @@
 # 005: weekly question
 
+**Purpose:** How each family gets one new question a week, and can swap it.
+
 **Status: approved and built 27 Dec 2026.** Waiting for the owner to read the translations, the database step and a try on the live site.
 
 Each family gets a new question every week, in its own language. Anyone can swap it, and the change is saved and seen by everyone. Today a real family sees one question forever, always in Hinglish, and a swap is forgotten on the next visit.
@@ -21,8 +23,9 @@ Approving the spec accepts these three. Any of them can be changed first.
 ## What people can do
 
 1. **See this week's question** on the line, on the question page, in the recorder and at the top of chat, in the family's language with English underneath.
-2. **Get a new one each week.** Earlier questions stay on the line with their date, answered or not, and can still be answered.
-3. **Swap it** in chat, as now. An answered question keeps its place and its stories. An unanswered one goes back to the list and can come up again.
+2. **See what is coming:** the questions not asked yet hang on the line, locked, in the order they will be asked. Nothing opens them early except choosing one as this week's, in chat. *(Added 28 Dec 2026.)*
+3. **Get a new one each week.** Earlier questions stay on the line with their date, answered or not, and can still be answered.
+4. **Swap it** in chat, as now. An answered question keeps its place and its stories. An unanswered one goes back to the list and can come up again.
 
 ## Rules
 

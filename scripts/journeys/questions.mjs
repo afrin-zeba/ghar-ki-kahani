@@ -39,18 +39,24 @@ try{
  const [{id:f}]=await sql("select id from families");const [{id:gran}]=await sql(`insert into people(family_id,name,family_name) values('${f}','Kamla','Dadi') returning id`);
  const [{id:bp}]=await sql(`insert into people(family_id,name,family_name) values('${f}','Bob','Bhai') returning id`);await sql(`insert into members select '${f}',id,'${bp}' from auth.users where email like 'bob%'`);
  const fam="/f/"+f,q=fam+"/q/";
- const line=async x=>{await x.go(fam);let got;for(let i=0;i<20&&!got?.length;i++){got=await x.js("[...document.querySelectorAll('main ul a')].map(e=>e.getAttribute('href').split('/').pop()+'|'+e.querySelector('span').innerText)");if(!got?.length)await wait(200)}return got};
+ const line=async x=>{await x.go(fam+"?view=list");let got;for(let i=0;i<20&&!got?.length;i++){got=await x.js("[...document.querySelectorAll('main ul a[href]')].map(e=>e.getAttribute('href').split('/').pop()+'|'+e.querySelector('span').innerText)");if(!got?.length)await wait(200)}return got};
  // The family gets older by moving everything it has back in time.
  const later=async days=>{await sql(`update families set created_at=created_at-interval '${days} days'`);await sql(`update questions set asked_at=asked_at-interval '${days} days'`);await sql(`update stories set created_at=created_at-interval '${days} days'`)};
  const tell=(id,by=gran)=>sql(`insert into stories(family_id,question_id,person_id,seconds,bytes,status,title,language) values('${f}','${id}','${by}',20,1,'ready','About ${id}','hi-IN')`);
  const swap=async(x,t)=>{await x.go(fam+"/chat");await x.click("Change question");await x.has("Choose another question");await x.click(t)};
  const date=d=>new Date(Date.now()-d*864e5).toLocaleDateString("en-GB",{day:"numeric",month:"long",timeZone:"Asia/Kolkata"});
  const same=(n,got,want)=>ok(n,JSON.stringify(got)===JSON.stringify(want),JSON.stringify(got));
+ // What is to come: locked, in time order, and only the pictures near the middle are fetched
+ const caption=x=>x.js("document.querySelector('main ul li[data-on]').innerText.replace(/\\s*\\n\\s*/g,'|')"),shows=async(x,t)=>{for(let i=0;i<25;i++){if((await caption(x))?.startsWith(t))return true;await wait(200)}return false};
+ await Promise.all([a.go(fam),b.go(fam)]);await wait(2500);ok("the line is full",(await a.js("document.querySelector('[aria-label=\"Next picture\"]').previousElementSibling.innerText")).endsWith("13"));ok("few pictures fetched",await a.js("performance.getEntriesByType('resource').filter(r=>r.name.includes('/prints/')).length")<=5,await a.js("performance.getEntriesByType('resource').filter(r=>r.name.includes('/prints/')).map(r=>r.name.split('/').pop()+' '+r.initiatorType).join()"));await a.shot("q-line");await b.shot("q-line-phone");
+ await a.tap("[aria-label='Next picture']");ok("next week is one step right, locked",await shows(a,"Next week|Evenings Before Television|Locked"),await caption(a));await wait(900);await a.shot("q-locked");await a.tap("[aria-label='Next picture']");ok("then coming soon",await shows(a,"Coming soon|The Day You Met|Locked"),await caption(a));
+ for(const type of ["mousePressed","mouseReleased"])await a.send("Input.dispatchMouseEvent",{type,x:640,y:350,button:"left",clickCount:1});await wait(1500);ok("a locked one does not open",await a.js("location.pathname")===fam);
+ await a.go(fam+"?view=list");ok("the list shows them last, and locked",await a.js("(()=>{const l=[...document.querySelectorAll('main ul li')];return l.length===13&&!l[0].dataset.locked&&l.slice(1).every(e=>e.dataset.locked&&!e.querySelector('a').href)})()"));await a.shot("q-list");await b.go(fam);await wait(1200);await b.tap("[aria-label='Next picture']");await wait(1500);await b.shot("q-locked-phone");
  // A1, A2
  same("starts with the first question",await line(a),["salary|This week"]);
  await later(6);same("still there on day seven",await line(a),["salary|This week"]);
  await later(1);await Promise.all([a.go(fam),b.go(fam)]);
- const want=["radio|This week","salary|"+date(7)];same("next week, one person",await line(a),want);same("and the other",await line(b),want);ok("one question added",(await sql("select * from questions")).length===2);
+ const want=["radio|This week","salary|"+date(7)];same("next week, one person",await line(a),want);await b.go(fam);await wait(1200);await b.tap("[aria-label='Previous picture']");ok("last week is one step left, and unlocked",await shows(b,date(7)+"|The First Salary|No stories yet"),await caption(b));same("and the other",await line(b),want);ok("one question added",(await sql("select * from questions")).length===2);
  // A3
  await later(21);same("three weeks away brings one",await line(b),["wedding|This week","radio|"+date(21),"salary|"+date(28)]);
  // A4 swap an unanswered one, seen by the other without a reload

@@ -1,4 +1,4 @@
--- Recording to story (specs/004-recording-to-story). Paste into Supabase's SQL editor after setup.sql and run once.
+-- Recording to story (specs/004-record-a-story.md). Paste into Supabase's SQL editor after setup.sql and run once.
 
 begin;
 

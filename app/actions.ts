@@ -2,13 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { getFamily } from "@/lib/family";
-import { questions } from "@/lib/questions";
+import { asSearch, embed, translate } from "@/lib/sarvam";
+import { best, names, toPassage, wordsOf, type Passage, type Row } from "@/lib/search";
+import { LANGUAGES, questions } from "@/lib/questions";
 import { linksFor, RELATIONS, type Relation } from "@/lib/relations";
 import { getUser, signInWorks, supabase } from "@/lib/supabase";
 
 export type Result = { error?: string; go?: string };
 
 const SIGN_IN = { error: "You have been signed out. Open the start page to sign in again." };
+const NOT_ALL_GONE = "Not everything is deleted yet. Press the button again to finish.";
 const WENT_WRONG = { error: "That did not work. Check your connection and try again." };
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const year = (value: unknown) => { const n = Number(value); return value && Number.isInteger(n) ? n : null; };
@@ -21,12 +24,18 @@ const REFUSED: Record<string, string> = {
   many_today: "Your family has added 20 recordings today, which is the most for one day. Save this one to your device and add it tomorrow.",
   family_full: "Your family’s space for recordings is full. Delete a story you no longer need, or save this one to your device.",
   app_full: "There is no room for new recordings right now. Save this one to your device and try again another day.",
+  last_member: "You are the only one here, so you cannot leave. You can delete the family.",
+  not_leader: "Only the person who joined first can do that.",
+  wrong_name: "That is not the family’s name. Check it and try again.",
   not_yours: "Only the person who recorded or told this story can delete it.",
   not_sender: "Only the person who sent this can delete it.",
   many_messages: "Your family has sent 500 messages today, which is the most for one day. Try again tomorrow.",
   many_notes: "Your family has sent 50 voice notes today, which is the most for one day. Write instead, or try again tomorrow.",
   notes_full: "Your family’s space for voice notes is full. Delete an old one, then try again.",
   notes_app_full: "There is no room for new voice notes right now. Write instead, or try again another day.",
+  many_searches: "Your family has searched 100 times today, which is the most for one day. Try again tomorrow.",
+  app_searches: "Search is resting until tomorrow, because so many families used it today.",
+  many_moments: "A story can have up to 20 moments.",
   not_ready: "This story is still being written down. Try again when it is ready.",
   no_more_tries: "This recording cannot be written down. You can still listen to it.",
   audio_left: "The recording could not be deleted, so nothing was removed. Try again in a minute.",
@@ -86,9 +95,9 @@ export async function addPerson(familyId: string, person: { name: string; called
 
 export async function editPerson(familyId: string, id: string, person: { name: string; called: string; born: string; died: string }): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
-  const name = text(person.name, 60), called = text(person.called, 60), birth_year = year(person.born), death_year = year(person.died);
+  const name = text(person.name, 60), called = text(person.called, 60) || name, birth_year = year(person.born), death_year = year(person.died);
   const now = new Date().getFullYear();
-  if (!name || !called) return { error: "Fill in both names." };
+  if (!name) return { error: "Fill in their name." };
   if ([birth_year, death_year].some((y) => y !== null && (y < 1800 || y > now))) return { error: `Years must be between 1800 and ${now}.` };
   if (birth_year && death_year && death_year < birth_year) return { error: "The year they passed is before the year they were born." };
   const { data, error } = await (await supabase()).from("people").update({ name, family_name: called, birth_year, death_year }).eq("family_id", familyId).eq("id", id).select("id");
@@ -102,6 +111,7 @@ export async function removePerson(familyId: string, id: string): Promise<Result
   if (!(await getUser())) return SIGN_IN;
   const { error } = await (await supabase()).from("people").delete().eq("family_id", familyId).eq("id", id);
   if (error?.message.includes("story_teller")) return { error: "They have a story here. Delete it, or correct whose story it is, before removing them." };
+  if (error?.message.includes("messages_")) return { error: "They have written in the family chat, so they stay in the tree." };
   if (error?.code === "23503") return { error: "They have joined the family, so they cannot be removed." };
   if (error) return refusal(error);
   revalidatePath("/", "layout");
@@ -114,10 +124,63 @@ export async function inviteLink(familyId: string): Promise<Result & { path?: st
   return error ? refusal(error) : { path: `/join/${data}` };
 }
 
-export async function joinFamily(token: string, person: string): Promise<Result> {
+export async function stopInvites(familyId: string): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
-  const { data, error } = await (await supabase()).rpc("accept_invite", { link: token, person });
-  return error ? refusal(error) : { go: `/f/${data}` };
+  const { error } = await (await supabase()).rpc("stop_invites", { family: familyId });
+  return error ? refusal(error) : {};
+}
+
+export async function removeMember(familyId: string, person: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const { error } = await (await supabase()).rpc("remove_member", { family: familyId, person });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function leaveFamily(familyId: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const { error } = await (await supabase()).rpc("leave_family", { family: familyId });
+  return error ? refusal(error) : { go: "/start" };
+}
+
+/** The database names the audio that is left, 500 at a time, and deletes the rest once there is none. */
+export async function deleteFamily(familyId: string, typed: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const db = await supabase();
+  const began = Date.now();
+  while (Date.now() - began < 15_000) {
+    const { data, error } = await db.rpc("delete_family", { family: familyId, typed: text(typed, 40) });
+    if (error) return refusal(error);
+    const left = data as { bucket: string; name: string }[];
+    if (!left.length) return { go: "/start" };
+    for (const bucket of ["stories", "notes"]) {
+      const names = left.filter((f) => f.bucket === bucket).map((f) => f.name);
+      const { error: kept } = names.length ? await db.storage.from(bucket).remove(names) : { error: null };
+      if (kept) { console.error("deleting a family:", kept.message); return { error: NOT_ALL_GONE }; }
+    }
+  }
+  return { error: NOT_ALL_GONE };
+}
+
+export async function joinFamily(token: string, person: string, language: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const db = await supabase();
+  const { data, error } = await db.rpc("accept_invite", { link: token, person });
+  if (error) return refusal(error);
+  // They have joined, even if this fails. They can choose again under "Manage family".
+  const chosen = Object.hasOwn(LANGUAGES, language) && (await db.rpc("set_language", { family: data, chosen: language }));
+  if (chosen && chosen.error) console.error("language while joining:", chosen.error.message);
+  return { go: `/f/${data}` };
+}
+
+export async function setLanguage(familyId: string, language: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  if (!Object.hasOwn(LANGUAGES, language)) return { error: "Choose a language from the list." };
+  const { error } = await (await supabase()).rpc("set_language", { family: familyId, chosen: language });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
 }
 
 /** Makes room for a recording and gives the browser an address to send it to. */
@@ -180,10 +243,14 @@ export async function retryStory(id: string): Promise<Result> {
   return {};
 }
 
-export async function correctStory(familyId: string, id: string, to: { title: string; summary: string; teller: string; paragraphs: { n: number; text: string; text_en: string }[]; voices: Record<string, string | null> }): Promise<Result> {
+export async function correctStory(familyId: string, id: string, to: { title: string; summary: string; teller: string; paragraphs: { n: number; text: string; text_en: string }[]; voices: Record<string, string | null>; moments: { title: string; date_text: string; place: string; segment: number; year: string }[] }): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
   if (!text(to.title, 200) || to.paragraphs.some((p) => !text(p.text, 30000) || !text(p.text_en, 60000))) return { error: "The title and every part need some words." };
-  const { error } = await (await supabase()).rpc("correct_story", { story: id, new_title: text(to.title, 200), new_summary: text(to.summary, 2000), teller: to.teller, paragraphs: to.paragraphs, voices: to.voices });
+  const moments = to.moments.map((m) => ({ title: text(m.title, 200), date_text: text(m.date_text, 200), place: text(m.place, 200), segment: m.segment, year: year(m.year) }));
+  const now = new Date().getFullYear();
+  if (moments.some((m) => !m.title)) return { error: "Every moment needs a few words for what happened." };
+  if (moments.some((m) => m.year !== null && (m.year < 1800 || m.year > now))) return { error: `Years must be between 1800 and ${now}.` };
+  const { error } = await (await supabase()).rpc("correct_story", { story: id, new_title: text(to.title, 200), new_summary: text(to.summary, 2000), teller: to.teller, paragraphs: to.paragraphs, voices: to.voices, moments });
   if (error) return refusal(error);
   revalidatePath("/", "layout");
   return {};
@@ -199,4 +266,34 @@ export async function deleteStory(familyId: string, id: string): Promise<Result>
   if (error) return refusal(error);
   revalidatePath("/", "layout");
   return {};
+}
+
+/** Takes a story out of its teller's book, or puts it back. The story itself stays. */
+export async function leaveOut(story: string, yes: boolean): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const { error } = await (await supabase()).rpc("leave_out", { story, yes: yes === true });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Finds passages by meaning and by exact words. The words are never saved, and never put in an address. */
+export async function search(familyId: string, typed: string): Promise<Result & { passages?: Passage[]; exactOnly?: boolean }> {
+  if (!(await getUser())) return SIGN_IN;
+  const words = text(typed, 200);
+  if (!words) return { error: "Write a few words first." };
+  const family = await getFamily(familyId);
+  const db = await supabase();
+  const counted = await db.rpc("count_search", { family: familyId });
+  if (counted.error) return refusal(counted.error);
+  // Someone is waiting, and Netlify ends a request after 30 seconds.
+  const soon = <T>(work: Promise<T>) => Promise.race([work, new Promise<never>((_, no) => setTimeout(no, 9000, new Error("too slow")))]);
+  const missed = (step: string) => (e: Error) => { console.error("search:", step, e.message.slice(0, 80)); };
+  const english = (await soon(translate([words])).catch(missed("translate")))?.[0] ?? words;
+  const asked = (await soon(embed([asSearch(english)])).catch(missed("embed")))?.[0] ?? null;
+  const { data, error } = await db.rpc("find_passages", { family: familyId, asked, typed: wordsOf(words), english: wordsOf(english) });
+  if (error) return refusal(error);
+  const rows = best(data as Row[], names(family, [...wordsOf(words), ...wordsOf(english)]), !asked);
+  // Someone may have added a story since this family was read.
+  return { passages: rows.filter((r) => family.stories.some((s) => s.id === r.story)).map((r) => toPassage(family, r)), exactOnly: !asked };
 }

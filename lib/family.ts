@@ -3,9 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { families } from "./fixtures";
 import { getUser, supabase } from "./supabase";
-import { LANGUAGES, plan, questions, weekOf, type Ask } from "./questions";
-import { words } from "./question-words";
-import type { Family, Message, Person, Question, Story } from "./types";
+import { inLanguage } from "./language";
+import { plan, questions, weekOf, type Ask } from "./questions";
+import { when } from "./years";
+import { inOrder, reading } from "./chapters";
+import type { Chapter, Family, Message, Moment, Person, Question, Story } from "./types";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const COLOURS = families.saxena.people.map((p) => p.label);
@@ -41,11 +43,6 @@ const toStory = (r: StoryRow, today: string, mine: boolean): Story => {
   };
 };
 
-const inLanguage = (language: string, q: Question): Question => {
-  const text = language === "Hindi" ? q.text : words[language]?.[q.id];
-  return { ...q, text: text ?? q.textEn, lang: text ? LANGUAGES[language].lang : "en" };
-};
-
 /** The same stories with their words and audio, which are too much to load on every page. Links to audio last an hour. */
 export async function openStories(family: Family, stories: Story[]): Promise<Story[]> {
   if (!family.joined || !stories.length) return stories;
@@ -56,20 +53,39 @@ export async function openStories(family: Family, stories: Story[]): Promise<Sto
   return Promise.all(stories.map(async (story, i) => {
     const audio = links[i].signedUrl ?? "";
     if (story.status !== "ready") return { ...story, audio };
-    const [words, moments] = await Promise.all([
+    const [words, moments, lines] = await Promise.all([
       db.from("segments").select("voice, person_id, starts, ends, text, text_en").eq("story_id", story.id).order("n"),
-      db.from("events").select("title, date_text, place, segment").eq("story_id", story.id).order("n"),
+      db.from("events").select("title, date_text, place, segment, year").eq("story_id", story.id).order("n"),
+      db.from("chapter_lines").select("n, upto, text").eq("story_id", story.id).order("n"),
     ]);
-    const wrong = words.error ?? moments.error;
+    const wrong = words.error ?? moments.error ?? lines.error;
     if (wrong) throw new Error(wrong.message);
     const several = new Set(words.data!.map((w) => w.voice)).size > 1;
+    const segments = words.data!.map((w) => ({ start: w.starts, end: w.ends, text: w.text, textEn: w.text_en!, voice: w.voice, personId: w.person_id ?? undefined, by: several ? names.get(w.person_id!) ?? "Another voice" : undefined }));
     return {
       ...story,
       audio,
-      segments: words.data!.map((w) => ({ start: w.starts, end: w.ends, text: w.text, textEn: w.text_en!, voice: w.voice, personId: w.person_id ?? undefined, by: several ? names.get(w.person_id!) ?? "Another voice" : undefined })),
-      events: moments.data!.map((e) => ({ title: e.title, dateText: e.date_text, place: e.place, segment: e.segment })),
+      segments,
+      written: reading(segments.map((s) => (s.personId === story.speakerId ? { ...s, by: undefined } : s)), lines.data!), // the teller says "I", so only others are named
+      events: moments.data!.map((e) => ({ title: e.title, dateText: e.date_text, place: e.place, segment: e.segment, year: e.year ?? undefined })),
     };
   }));
+}
+
+/** Every moment in the family, oldest first, then those nobody dated. */
+export async function openMoments(family: Family): Promise<Moment[]> {
+  type Row = { story: string; title: string; date_text: string; place: string; segment: number; year: number | null; person: string | null; said: string };
+  let rows: Row[] = family.stories.flatMap((s) => s.events.map((e) => ({ ...e, story: s.id, date_text: e.dateText, year: e.year ?? null, person: s.speakerId, said: s.segments[e.segment].textEn })));
+  if (family.joined) {
+    const { data, error } = await (await supabase()).rpc("moments", { family: family.id });
+    if (error) throw new Error(error.message);
+    rows = data;
+  }
+  return rows.map((r) => {
+    const story = family.stories.find((s) => s.id === r.story)!;
+    const read = when(r.date_text, r.said, family.people.find((p) => p.id === r.person)?.birthYear);
+    return { title: r.title, dateText: r.date_text, place: r.place, segment: r.segment, year: r.year ?? read?.year, when: r.year ? String(r.year) : read?.label, storyId: story.id, questionId: story.questionId, tellerId: story.speakerId };
+  }).sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999)); // the rest stay in the order they were told
 }
 
 /** The family a page shows: the sample, or a real one if this person belongs to it. */
@@ -80,22 +96,23 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
   if (!user) redirect("/start");
   const db = await supabase();
   // The database itself returns nothing for a family this person is not in.
-  const [family, people, ties, members, told, rows] = await Promise.all([
-    db.from("families").select("name, language, created_at").eq("id", id).maybeSingle(),
+  const [family, people, ties, members, told, rows, chapters] = await Promise.all([
+    db.from("families").select("name, language, created_at, deleting").eq("id", id).maybeSingle(),
     db.from("people").select("id, name, family_name, birth_year, death_year").eq("family_id", id).order("created_at"),
     db.from("relationships").select("from_id, to_id, kind").eq("family_id", id),
-    db.from("members").select("user_id, person_id").eq("family_id", id),
-    db.from("stories").select("id, question_id, person_id, recorded_by, seconds, status, silent, waits_on, language, title, summary, created_at").eq("family_id", id).order("created_at"),
+    db.from("members").select("user_id, person_id, language").eq("family_id", id).order("joined_at"),
+    db.from("stories").select("id, question_id, person_id, recorded_by, seconds, status, silent, waits_on, language, title, summary, created_at, searchable").eq("family_id", id).order("created_at"),
     db.from("questions").select("question_id, week, current, asked_at").eq("family_id", id),
+    db.from("chapters").select("story_id, done, waits_on").eq("family_id", id),
   ]);
-  const error = family.error ?? people.error ?? ties.error ?? members.error ?? told.error ?? rows.error;
+  const error = family.error ?? people.error ?? ties.error ?? members.error ?? told.error ?? rows.error ?? chapters.error;
   if (error) throw new Error(error.message);
   if (!family.data) notFound();
-  const meId = members.data!.find((m) => m.user_id === user)?.person_id;
+  const me = members.data!.find((m) => m.user_id === user), meId = me?.person_id;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const stories = (told.data as StoryRow[]).filter((s) => s.status !== "uploading").map((s) => toStory(s, today, s.recorded_by === user || s.person_id === meId));
 
-  const { language, created_at: created } = family.data;
+  const created = family.data.created_at, language = me?.language ?? family.data.language;
   const now = new Date().toISOString(), week = weekOf(now, created);
   const asks = rows.data!.map((r): Ask => ({ id: r.question_id, week: r.week, current: r.current, at: r.asked_at }));
   const answers = told.data!.filter((s) => s.status !== "uploading").map((s) => ({ id: s.question_id, at: s.created_at }));
@@ -111,7 +128,10 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
     id,
     name: family.data.name,
     meId,
-    working: told.data!.filter((s) => s.status !== "ready" && s.status !== "failed").map((s) => s.id).join(),
+    language,
+    working: told.data!.filter((s) => (s.status === "ready" ? !s.searchable && s.waits_on !== today : s.status !== "failed")).map((s) => s.id)
+      .concat(chapters.data!.filter((c) => !c.done && c.waits_on !== today).map((c) => `book ${c.story_id}`)).join(),
+    deleting: family.data.deleting,
     joined: members.data!.map((m) => m.person_id),
     people: people.data!.map(toPerson),
     relationships: ties.data!.map((t) => ({ from: t.from_id, to: t.to_id, kind: t.kind })),
@@ -121,6 +141,27 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
     messages: [], // only the chat page loads them, with openChat
   };
 });
+
+/** A person's book: every ready story they told, in order. */
+export async function openBook(family: Family, person: Person): Promise<Chapter[]> {
+  const stories = await openStories(family, family.stories.filter((s) => s.speakerId === person.id && s.status === "ready"));
+  const moments = await openMoments(family); // dated ones come first
+  const rows = new Map<string, { left_out: boolean; done: boolean; waits_on: string | null }>();
+  if (family.joined) {
+    const { data, error } = await (await supabase()).from("chapters").select("story_id, left_out, done, waits_on").eq("family_id", family.id);
+    if (error) throw new Error(error.message);
+    for (const r of data) rows.set(r.story_id, r);
+  }
+  return inOrder(stories.map((story) => {
+    const row = rows.get(story.id), first = moments.find((m) => m.storyId === story.id);
+    return {
+      story, at: story.at, year: first?.year, when: first?.when ?? first?.dateText ?? "", place: first?.place ?? "",
+      question: [...family.questions, ...family.unasked].find((q) => q.id === story.questionId)!,
+      state: !row || row.done ? "ready" as const : row.waits_on ? "waiting" as const : "writing" as const,
+      leftOut: !!row?.left_out,
+    };
+  }));
+}
 
 const PAGE = 100;
 /** The newest messages, or those from a moment on and a page before it, with the ready stories told between them. */

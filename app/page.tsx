@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { myFamily } from "@/lib/family";
+import { getUser } from "@/lib/supabase";
 import styles from "./page.module.css";
 
-export default function Welcome() {
+export default async function Welcome() {
+  const mine = (await getUser()) && (await myFamily().catch(() => undefined)); // this page opens even when the database does not
   return (
     <main className={styles.page}>
       <div className={styles.scenes} aria-hidden="true">
@@ -11,7 +14,7 @@ export default function Welcome() {
         <h1>Ghar Ki Kahani</h1>
         <p>One question a week. Your family&rsquo;s stories, kept in their own voices.</p>
         <div className={styles.ways}>
-          <Link className="btn" href="/start">Start your family</Link>
+          <Link className="btn" href={mine ? `/f/${mine}` : "/start"}>{mine ? "Open your family" : "Start your family"}</Link>
           <Link className="btn quiet" href="/join">I have an invite</Link>
         </div>
         <Link className={styles.look} href="/f/saxena">Look around a sample family</Link>

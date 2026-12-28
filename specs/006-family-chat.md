@@ -1,5 +1,7 @@
 # 006: family chat
 
+**Purpose:** How the family sends messages and voice notes to each other.
+
 **Status: approved and built 27 Dec 2026.** Waiting for the owner to see the microphone and Delete, the database step, and a try on the live site and real phones.
 
 The family talks beside its stories. Messages and voice notes are saved, and everyone sees them. Today a real family's chat forgets everything when the page closes.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Disc } from "@/components/Disc";
+import { OpenBook } from "@/components/Book";
 import { EditPerson } from "@/components/EditPerson";
 import { StoryRow } from "@/components/StoryRow";
 import { getFamily, openStories } from "@/lib/family";
@@ -25,6 +26,7 @@ export default async function PersonPage({ params }: { params: Promise<{ familyI
             {person.birthYear && <p className="muted">{person.deathYear ? `${person.birthYear} to ${person.deathYear}` : `Born ${person.birthYear}`}</p>}
           </div>
         </header>
+        <OpenBook family={family} person={person} />
         {family.joined && <EditPerson familyId={family.id} person={person} joined={family.joined.includes(person.id)} />}
         {stories.length ? (
           <ul className={styles.stories}>{stories.map((s) => <StoryRow key={s.id} family={family} story={s} onPersonPage />)}</ul>

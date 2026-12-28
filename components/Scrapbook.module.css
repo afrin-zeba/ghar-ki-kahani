@@ -10,7 +10,7 @@
 .book { position: relative; width: calc(var(--w) * 2); height: var(--h); transform-style: preserve-3d; transition: transform var(--turn); transform: rotateX(7deg); }
 /* Unturned pages sit behind the book's own plane, which would otherwise catch their clicks. */
 .book { pointer-events: none; }
-.face { pointer-events: auto; }
+.face { pointer-events: auto; cursor: pointer; }
 .book[data-at="front"] { transform: rotateX(16deg) translateX(-25%); }
 .book[data-at="back"] { transform: rotateX(16deg) translateX(25%); }
 .book::after { content: ""; position: absolute; inset: auto 1% -26px; height: 60px; background: radial-gradient(closest-side, rgb(0 0 0 / 0.75), transparent); transform: translateZ(-16px); filter: blur(8px); transition: inset var(--turn); }
@@ -46,7 +46,12 @@
 .lead { max-width: 24ch; font-style: italic; font-size: max(1.125rem, 4.8cqw); line-height: 1.45; }
 .ticket { display: grid; padding: 2.6cqw 6cqw; font-family: var(--read); line-height: 1.35; background: #dfb878; clip-path: polygon(0 0, 100% 0, 100% 32%, 97.5% 50%, 100% 68%, 100% 100%, 0 100%, 0 68%, 2.5% 50%, 0 32%); rotate: 1.6deg; }
 .ticket b { font-weight: 400; font-size: 1.15em; }
-.prose { height: 100%; display: flex; flex-direction: column; justify-content: center; font-family: var(--read); font-size: clamp(1.125rem, 5.7cqw, 1.8rem); line-height: 1.55; text-wrap: pretty; }
+/* On a very short screen or with large text a page scrolls, so nothing is ever cut off. */
+.prose { height: 100%; display: flex; flex-direction: column; justify-content: safe center; gap: 0.6em; overflow-y: auto; scrollbar-width: none; font-family: var(--read); font-size: clamp(1.125rem, 5.7cqw, 1.8rem); line-height: 1.55; text-wrap: pretty; }
+/* The words come in one paragraph after another as the page opens, the right page after the left. */
+.face:not([inert]) .prose p { animation: appear 1s ease-out calc(0.5s + var(--late, 0s) + var(--k) * 0.45s) both; }
+.front { --late: 1.2s; }
+@keyframes appear { from { opacity: 0; } }
 .first::first-letter { float: left; padding: 0.04em 0.1em 0 0; font-size: 3.5em; line-height: 0.78; color: #8c3034; }
 .sign { font-family: var(--script); font-size: 15cqw; line-height: 0.9; }
 .listen { display: inline-grid; place-items: center; min-height: 48px; padding: 6px 22px; color: #f7ead0; text-decoration: none; background: #7a2f33; border-radius: 99px; }
@@ -63,4 +68,6 @@
   .stage { --w: min(calc(100vw - 34px), 480px); --h: min(calc(100dvh - 190px), calc(var(--w) * 1.62)); }
   .book[data-side="right"] { transform: rotateX(4deg) translateX(-25%); }
   .book[data-side="left"] { transform: rotateX(4deg) translateX(25%); }
+  .front { --late: 0s; }
+  .face:not([data-now]) .prose p { animation: none; }
 }

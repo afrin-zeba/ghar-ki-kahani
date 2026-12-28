@@ -1,10 +1,10 @@
-// Runs recordings through Sarvam and writes private/results.html to judge by ear. See specs/002-sarvam-proof.
+// Runs recordings through Sarvam and writes private/results.html to judge by ear. See specs/002-voice-test.md
 //   node --env-file=.env.local scripts/sarvam-test.ts [folder] [file…]
 // The folder defaults to the computer-voice samples. Never send a real recording without the owner's yes.
 // Optional in the folder: names.txt (names and places to spell right) and searches.txt, one per line.
 import { mkdirSync, readdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { createTranscription, describe, embed, pace, readTranscription, startTranscription, translate, type Spoken } from "../lib/sarvam.ts";
+import { asPassage, asSearch, createTranscription, describe, embed, pace, readTranscription, startTranscription, translate, type Spoken } from "../lib/sarvam.ts";
 
 pace.patient = true;
 const TYPES: Record<string, string> = { ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".webm": "audio/webm", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".aac": "audio/aac" };
@@ -62,7 +62,7 @@ async function run(file: string) {
     const texts = heard.spoken.map((p) => p.text);
     if (!texts.length) throw new Error("No speech was heard");
     const english = await translate(texts);
-    const [about, vectors, other] = await Promise.all([describe(english), embed(texts.map((t, i) => `${t}\n${english[i]}`), "story"), Promise.all(texts.map((t) => sarvamTranslate(t, heard.language)))]);
+    const [about, vectors, other] = await Promise.all([describe(english), embed(english.map((e) => asPassage("", e))), Promise.all(texts.map((t) => sarvamTranslate(t, heard.language)))]);
     results.push({ file, ...heard, english, other, vectors, seconds: Math.round((Date.now() - began) / 1000), ...about });
     console.log(`${file}: ${heard.language}, ${texts.length} paragraphs, ${results.at(-1)!.seconds}s`);
   } catch (e) {
@@ -76,7 +76,7 @@ await Promise.all([1, 2, 3].map(async () => { for (let f; (f = waiting.shift());
 results.sort((a, b) => a.file.localeCompare(b.file));
 
 const all = results.flatMap((r) => r.spoken.map((p, i) => ({ file: r.file, text: p.text, english: r.english[i], vector: r.vectors[i] })));
-const asked = searches.length && all.length ? await embed(await translate(searches), "search") : [];
+const asked = searches.length && all.length ? await embed((await translate(searches)).map(asSearch)) : [];
 const found = asked.map((q, i) => ({ search: searches[i], top: all.map((p) => ({ ...p, score: p.vector.reduce((sum, v, k) => sum + v * q[k], 0) })).sort((a, b) => b.score - a.score).slice(0, 3) }));
 
 const minutes = results.reduce((sum, r) => sum + r.spoken.at(-1)!.end / 60, 0);

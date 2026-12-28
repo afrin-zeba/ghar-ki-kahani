@@ -1,4 +1,6 @@
 // Every Sarvam call. Server only: the key must never reach the browser.
+import { checked, retold } from "./chapters.ts";
+
 export type Spoken = { speaker: string; start: number; end: number; text: string };
 export type Found = { title: string; dateText: string; place: string; paragraph: number };
 
@@ -79,18 +81,22 @@ export function paragraphs({ words, diarized_transcript }: Raw): Spoken[] {
   return out;
 }
 
+/** Sarvam answered, but no reply passed the check. */
+export class Refused extends Error {}
+
 /**
  * Asks Sarvam 105B for JSON and checks the reply, asking again if it is wrong.
  * Plain JSON mode on purpose: strict schemas made it merge paragraphs, drop sentences and copy the Hindi back (see spec 002).
  */
-async function ask<T>(system: string, input: string, check: (reply: any) => T, language = "English"): Promise<T> {
-  const messages = [{ role: "system", content: system }, { role: "user", content: `Reply in ${language}.\n${input}` }];
+async function ask<T>(system: string, input: string, check: (reply: any) => T, language = "English", examples: [string, string][] = []): Promise<T> {
+  const asked = (said: string) => ({ role: "user", content: `Reply in ${language}.\n${said}` });
+  const messages = [{ role: "system", content: system }, ...examples.flatMap(([said, reply]) => [asked(said), { role: "assistant", content: reply }]), asked(input)];
   const began = Date.now();
   for (let attempt = 1; ; attempt++) {
     const { choices } = await api("/v2/chat/completions", {
       model: "sarvam-105b",
       messages,
-      temperature: 0.1,
+      temperature: examples.length ? 0.6 : 0.1, // a story needs more life than a translation
       max_tokens: 4096,
       reasoning_effort: null,
       response_format: { type: "json_object" },
@@ -100,7 +106,8 @@ async function ask<T>(system: string, input: string, check: (reply: any) => T, l
       return check(JSON.parse(reply));
     } catch (e) {
       const wrong = (e as Error).message;
-      if (attempt === 3 || (!pace.patient && Date.now() - began > 12_000)) throw new Error(`Sarvam's reply was unusable: ${wrong}`);
+      if (attempt === (examples.length ? 5 : 3) || (!pace.patient && Date.now() - began > 12_000)) throw new Refused(`Sarvam's reply was unusable: ${wrong}`);
+      if (examples.length) { messages[messages.length - 1] = asked(`${input}\nAn earlier try was refused, because ${wrong}.`); continue; } // shown its own reply, it falls back to copying the speech
       // Asking the same thing again tends to give the same mistake, so say what it was.
       messages.push({ role: "assistant", content: reply }, { role: "user", content: `That is wrong: ${wrong}. Reply again with exactly the JSON asked for, in ${language}.` });
     }
@@ -177,19 +184,83 @@ events are only moments worth a place on a family timeline, such as a first job,
 dateText is as vague as the speaker was, such as "in college". Use "" for a date or place they did not say. Never work out or guess a year, place or name.`,
     english.map((e, i) => `Paragraph ${i}: ${e}`).join("\n"),
     (reply) => {
-      const events = real(reply.events, english.length);
+      const events = real(reply.events, english);
       return { title: inEnglish(reply.title), summary: inEnglish(reply.summary), events, dropped: (reply.events?.length ?? 0) - events.length };
     },
   );
 }
 
-/** Never invent: an event must point at a paragraph that exists. */
-export const real = (events: Found[] | undefined, count: number) =>
-  (Array.isArray(events) ? events : []).filter((e) => typeof e.title === "string" && e.title.trim() && Number.isInteger(e.paragraph) && e.paragraph >= 0 && e.paragraph < count)
-    .map((e) => ({ title: e.title.trim(), dateText: String(e.dateText ?? ""), place: String(e.place ?? ""), paragraph: e.paragraph }));
+/** Never invent: an event must point at a paragraph that exists, and a year in its date must have been said. */
+export const real = (events: Found[] | undefined, english: string[]) =>
+  (Array.isArray(events) ? events : []).filter((e) => typeof e.title === "string" && e.title.trim() && Number.isInteger(e.paragraph) && e.paragraph >= 0 && e.paragraph < english.length)
+    .map((e) => ({ title: e.title.trim(), dateText: (String(e.dateText ?? "").match(/\d{4}/g) ?? []).every((y) => english.some((p) => p.includes(y))) ? String(e.dateText ?? "") : "", place: String(e.place ?? ""), paragraph: e.paragraph }));
+
+// How a story should sound. Sarvam learns this from examples more than from being told. They are made up.
+export const TOLD: [string, string[]][] = [
+  ["We had one, one cycle only, for the whole house. My father he used to take it, for the office. Then it got stolen, from the market, it got stolen. Papa, he did not shout, he did not say anything, he just, he walked to office, daily, he walked, one year maybe. And then, on Diwali it was, my brothers and me, we had saved, we gave him a new cycle. He cried. First time I saw him, that he cried, first time.", [
+    "We had one cycle in our house. One, for all of us, and every day it was Papa who took it to the office.",
+    "Then one day, in the market, it was stolen.",
+    "Now, Papa did not shout. He did not say anything at all. He just walked. He walked to the office that day, and the day after that, and he kept on walking for a year, maybe, and all that while my brothers and I were saving.",
+    "And then it was Diwali, and we gave him a new cycle.",
+    "Papa, who had not said one word when the old one was stolen, cried.",
+    "It was the first time I ever saw him cry.",
+  ]],
+  ["My nani, she had, she had a tin box, under the bed. Nobody was allowed, nobody could open. We thought, children we were, we thought there is gold. When she died we opened it, my mother opened it. All our letters it was. From school, from hostel, everything. Even one where I had written only send money.", [
+    "Under my nani's bed there was a tin box, and there was one rule about it: nobody was allowed to open it.",
+    "Now, we were children, so what do you think we decided was inside? Gold, of course.",
+    "But the box stayed closed, and it was only when Nani died that my mother opened it.",
+    "There was no gold. There were letters, and they were ours, the ones from school, the ones from the hostel, every one of them.",
+    "Even mine was there, the one where I had written only, 'Send money.'",
+  ]],
+  ["Papa bought scooter, but driving he did not know. First day only, he went, I mean, he went into the wall, of the sweet shop. The shopkeeper came out, he said, you could have used the door. Then he gave two laddoos. After that always, always sweets from there only.", [
+    "The day Papa bought a scooter, there was just one problem. He did not know how to drive it.",
+    "That did not stop him. On the very first day off he went, and he did not get far. There was a sweet shop, and into its wall went Papa.",
+    "Out came the shopkeeper. And what did he say? 'You could have used the door.' And then he gave him two laddoos.",
+    "From that day on our sweets came from that shop, and from no other.",
+  ]],
+];
+
+/**
+ * What someone told, as a story. `spoken` is one unbroken run of their paragraphs, `story` is everything said in the recording, and `begins` is false for a later part.
+ * Told in one go on purpose: listing what happened first and writing from that brought the stumbling back (see spec 010).
+ */
+export const retell = (spoken: string, story: string[], begins: boolean): Promise<string> =>
+  ask(
+    `You are a storyteller who writes family storybooks. An elder has spoken a memory aloud. Their words are only your notes: when people talk they repeat, correct and interrupt themselves. Understand what happened, then tell it as a story in the elder's own "I", so that the reader is there and wants to know what happens next.
+Build it like a story:
+- ${begins ? "Set the scene first: where we are, who is there, how things were then. Use what the elder said about the place, the people and the habits, even if they said it later." : "This part continues a story that has already begun, so go straight on. Do not introduce it again."}
+- Take your time. One thing leads to the next, joined the way a storyteller joins them: "and then", "while", "because", "but", "so".
+- Let most sentences flow, two or three to a paragraph. A list of short, flat sentences is not a story. Keep the short sentence for the moment that matters.
+- Build up. Do not give away how it ends. Before the turn, stop on what is at stake.
+- Several short paragraphs. The turn gets one of its own.
+- What people said is dialogue, in single quotation marks.
+- End where the elder ends.
+The voice is lively and warm, like someone telling it across the table: "Now, ...", "And then one day ...", "But ...". If it is funny, let it be funny. A small memory stays small.
+Use only what they said. Never add a name, place, date, number, person, event, object, reason, weather, sound, smell or spoken word. If they gave no time or place, give none. Never say what anybody felt, thought or meant unless the elder said it. No lesson, no wise or poetic remark, nothing sentimental. Leave out nothing that happened. Say each thing once. Keep doubts such as "I think" and "maybe". Call people exactly what the elder calls them.
+
+Reply with this JSON and nothing else: {"paragraphs": [the paragraphs]}`,
+    `Spoken: ${JSON.stringify(spoken)}`,
+    (reply) => retold(reply.paragraphs, spoken, story),
+    "English",
+    TOLD.map(([spoken, paragraphs]) => [`Spoken: ${JSON.stringify(spoken)}`, JSON.stringify({ paragraphs })]),
+  );
+
+/** One spoken paragraph as it reads when a story is refused. `story` is everything said in it, to check names and numbers against. One at a time: given several, Sarvam copies them back. */
+export const tidy = (spoken: string, story: string[]): Promise<string> =>
+  ask(
+    `You edit speech into clean written English for a family's printed book. Delete false starts, repeated words, corrections of oneself and fillers such as "so", "um", "you know", "I mean", "how to say". Fix the grammar and join broken sentences. Keep the speaker's "I", their own words, every fact, feeling and joke, in the same order. Keep words of doubt such as "I think" and "maybe". Never add a name, date, place, number, feeling or explanation.
+Example. Spoken: "So, I was, I was in school, na, in Meerut only, I think 1960. And my bag, my bag it was so heavy, so heavy. The teacher, she said, um, leave it, leave it here." Written: "I was in school in Meerut, I think in 1960. My bag was so heavy. The teacher said, leave it here."
+Reply with this JSON and nothing else: {"written": "the clean text"}`,
+    `Spoken: ${JSON.stringify(spoken)}\nWritten:`,
+    (reply) => checked(reply.written, spoken, story),
+  );
+
+/** How the model wants each kind of text. The speaker and the English found more than the original words did (see spec 007). */
+export const asPassage = (who: string, english: string) => `title: ${who || "none"} | text: ${english.slice(0, 6000)}`;
+export const asSearch = (words: string) => `task: search result | query: ${words}`;
 
 /** Vectors of length 1, so the dot product of two is how close their meaning is. */
-export async function embed(texts: string[], kind: "story" | "search"): Promise<number[][]> {
-  const { data } = await api("/v2/embeddings", { model: "embeddinggemma-2", input: texts.map((t) => (kind === "story" ? "title: none | text: " : "task: search result | query: ") + t) });
+export async function embed(texts: string[]): Promise<number[][]> {
+  const { data } = await api("/v2/embeddings", { model: "embeddinggemma-2", input: texts });
   return data.map((d: { embedding: number[] }) => d.embedding);
 }

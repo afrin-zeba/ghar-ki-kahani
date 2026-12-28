@@ -8,21 +8,19 @@
 .head > * { pointer-events: auto; }
 .head h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); }
 .page[data-list] .head { position: static; }
-.toggle { display: flex; padding: 3px; border: 1px solid var(--rule); border-radius: 99px; background: rgb(20 12 9 / 0.5); }
-.toggle button { min-height: 44px; padding: 0 16px; color: var(--muted); background: none; border: 0; border-radius: 99px; }
-.toggle button[aria-pressed="true"] { color: #1a100b; background: var(--cream); }
 
 .captions { position: absolute; z-index: 2; inset: auto 0 clamp(108px, 15dvh, 150px); display: grid; margin: 0; padding: 0; list-style: none; pointer-events: none; transition: opacity 0.4s; }
 .captions li { grid-area: 1 / 1; justify-self: center; opacity: 0; translate: 0 10px; transition: opacity 0.25s, translate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .captions li[data-on] { opacity: 1; translate: 0 0; transition-delay: 0.12s; pointer-events: auto; }
 .captions a { display: grid; justify-items: center; gap: 2px; padding: 4px 24px; text-align: center; text-decoration: none; }
 .week, .count { font-size: 1rem; color: var(--muted); }
+.count svg { vertical-align: -2px; }
 .title { font-family: var(--script); font-size: clamp(2.5rem, 6.4vw, 4.2rem); line-height: 1.05; }
 
 .pager { position: absolute; z-index: 2; right: clamp(14px, 3vw, 40px); bottom: 26px; display: flex; align-items: center; gap: 4px; color: var(--muted); transition: opacity 0.4s; font-variant-numeric: tabular-nums; }
 .pager i { display: inline-block; width: 30px; height: 1px; margin: 0 8px 5px; background: currentColor; }
 .pager button { width: 44px; height: 44px; color: var(--cream); background: none; border: 0; font-size: 1.25rem; }
-@media (max-width: 760px) { .pager { inset: auto 0 84px; justify-content: center; } .captions { bottom: 142px; } }
+@media (max-width: 760px) { .head { flex-wrap: wrap; gap: 8px 16px; padding-block: 12px; } .pager { inset: auto 0 84px; justify-content: center; } .captions { bottom: 142px; } }
 
 .leaving .head, .leaving .captions, .leaving .pager { opacity: 0; }
 .leaving .stage { animation: depart 0.5s 0.42s ease-in forwards; }
@@ -31,5 +29,6 @@
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 36px 28px; margin: 12px auto 0; padding: 0 clamp(18px, 3vw, 40px); max-width: 1240px; list-style: none; }
 .list a { display: grid; gap: 2px; text-decoration: none; }
 .list img { width: 100%; height: auto; margin-bottom: 10px; border: 7px solid #e9dcc3; box-shadow: 0 18px 40px -14px #000; transition: translate 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.list a:hover img { translate: 0 -6px; }
+.list a[href]:hover img { translate: 0 -6px; }
+.list [data-locked] img { filter: brightness(0.5) saturate(0.7); }
 .list .title { font-size: 2.4rem; }

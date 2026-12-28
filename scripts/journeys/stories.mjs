@@ -58,6 +58,8 @@ try{
  // play and read
  await a.go(q+"?play="+st.id);ok("voices shown",await a.has("Bhai:"));await a.click("Put the record on");ok("plays",await a.until("(()=>{const x=document.querySelector('audio');return x&&!x.paused&&!x.muted&&x.currentTime>0.1})()",9000),await a.js("(()=>{const x=document.querySelector('audio');return JSON.stringify([x.src,x.error?.message,x.readyState,x.paused,x.muted,x.currentTime,x.duration,x.ended])})()"));await a.shot("s-play");
  await a.go(q+"?read="+st.id);await wait(2500);await a.shot("s-read");
+ const page=x=>x.js("document.querySelector('dialog [aria-live]').innerText"),touch=async(x,l,t)=>{for(const type of ["mousePressed","mouseReleased"])await x.send("Input.dispatchMouseEvent",{type,x:l,y:t,button:"left",clickCount:1});await wait(1500)};
+ for(const [x,l,r,y,steps] of [[a,430,850,330,["Page 1 ","Page 3 ","Page 1 ","Cover","Page 1 "]],[b,80,300,330,["Page 1 ","Page 2 ","Page 1 ","Cover","Page 1 "]]]){await x.go("/f/saxena/q/salary");await x.has("Papa");await x.shot(x===a?"s-new":"s-new-phone");await x.js("document.querySelector('a[href*=\"read=\"]').click()");await wait(3200);const seen=[await page(x)];for(const at of [r,l,l,l]){await touch(x,at,y);seen.push(await page(x))}ok("tapping a side turns the page",steps.every((s,i)=>seen[i].startsWith(s)),seen.join())}
  ok("person page has it",(await a.go(fam+"/person/"+gran),await a.has("The great laugh")));
  // person with a story cannot be removed
  await a.click("Edit");await a.click("Remove");ok("teller cannot be removed",await a.has("They have a story here"));
@@ -80,7 +82,7 @@ try{
  if(PART!==1){
  await mode("");await addFile(a);await until(async()=>(await last())?.status==="ready");
  // A3 two phones at once
- await mode("slow");const c0=await calls();const had=(await rows()).length;await b.go(q);await addFile(a);ok("slow finishes",await until(async()=>(await rows()).length>had&&(await last()).status==="ready",30000)); const c1=await calls();ok("each step once",c1["v2/chat/completions"]-c0["v2/chat/completions"]===2&&c1["speech-to-text/job/v1"]-c0["speech-to-text/job/v1"]===1,JSON.stringify([c0,c1]));
+ const told=()=>until(async()=>(await sql("select count(*)::int n from chapters where not done"))[0].n===0,20000);await told();await mode("slow");const c0=await calls(),labelled=c=>c["v2/chat/completions"]-(c.retell??0);const had=(await rows()).length;await b.go(q);await addFile(a);ok("slow finishes",await until(async()=>(await rows()).length>had&&(await last()).status==="ready",30000)); ok("and is told as a story",await told());const c1=await calls();ok("each step once",labelled(c1)-labelled(c0)===2&&c1["speech-to-text/job/v1"]-c0["speech-to-text/job/v1"]===1,JSON.stringify([c0,c1]));
  // A2 stopped at each step
  await mode("");await a.go("/");await b.go("/");const s=(await last()).id;
  for(const [n,x] of [["uploaded","update stories set status='uploaded',job_id=null"],["no job yet","update stories set status='transcribing',job_id=null,tries=1"],["job never started","update stories set status='transcribing',job_id='job-99',tries=1"],["half translated","T"],["not labelled","L"]]){

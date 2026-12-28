@@ -28,7 +28,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
   return (
     <Split print="friend">
       {(await getUser())
-        ? <Join token={token} family={invite.family} from={from} people={invite.people.map(toPerson).filter(canJoin)} />
+        ? <Join token={token} family={invite.family} from={from} language={invite.language} people={invite.people.map(toPerson).filter(canJoin)} />
         : <SignIn title={`Join the ${invite.family} family`} lead={`${from} invited you`} />}
     </Split>
   );

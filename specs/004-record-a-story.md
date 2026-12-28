@@ -1,5 +1,7 @@
 # 004: recording to story
 
+**Purpose:** How a voice recording becomes a saved story, in its own language and English.
+
 **Status: approved and built 27 Dec 2026.** Waiting for the owner to set up the database and try it live.
 
 A real family records a story. The app keeps the audio, writes it down in the language it was told in and in English, and gives it a title and summary. The family can read it, listen to it, correct it and delete it.
