@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { getFamily, myFamily } from "@/lib/family";
+import { getFamily } from "@/lib/family";
 import { asSearch, embed, translate } from "@/lib/sarvam";
 import { best, names, toPassage, wordsOf, type Passage, type Row } from "@/lib/search";
 import { LANGUAGES, questions } from "@/lib/questions";
@@ -96,15 +97,24 @@ async function removeAudio(db: Awaited<ReturnType<typeof supabase>>, left: { buc
 }
 
 export async function signOut(): Promise<void> {
-  if (await isGuest()) {
-    const db = await supabase(), mine = await myFamily();
-    const { data } = mine ? await db.from("families").select("name").eq("id", mine).maybeSingle() : { data: null };
-    if (data) await deleteFamily(mine!, data.name); // refused for someone invited, who only leaves. Whatever is left goes when the day is over
-    const { error } = await db.rpc("forget_guest");
-    if (error) console.error("guest leaving:", error.message);
+  if (signInWorks) {
+    const jar = await cookies(), kept = jar.getAll(), guest = await isGuest();
+    for (const { name } of kept) if (name.startsWith("sb-")) jar.delete(name);
+    // This device is signed out now. The rest takes seconds, and nobody has to wait for it.
+    after(async () => {
+      const db = await supabase(kept);
+      if (guest) {
+        const { data, error: unread } = await db.from("families").select("id, name").maybeSingle();
+        if (unread) console.error("guest leaving:", unread.message);
+        if (data) await emptyFamily(db, data.id, data.name); // refused for someone invited, who only leaves. Whatever is left goes when the day is over
+        const { error } = await db.rpc("forget_guest");
+        if (error) console.error("guest leaving:", error.message);
+      }
+      // This device only; their phone stays signed in.
+      const { error } = await db.auth.signOut({ scope: "local" });
+      if (error) console.error("signing out:", error.message);
+    });
   }
-  // This device only; their phone stays signed in.
-  if (signInWorks) await (await supabase()).auth.signOut({ scope: "local" });
   revalidatePath("/", "layout"); // nothing loaded earlier may open again
   redirect("/");
 }
@@ -187,13 +197,18 @@ export async function leaveFamily(familyId: string): Promise<Result> {
 /** The database names the audio that is left, 500 at a time, and deletes the rest once there is none. */
 export async function deleteFamily(familyId: string, typed: string): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
-  const db = await supabase();
+  const done = await emptyFamily(await supabase(), familyId, typed);
+  if (!done.error) revalidatePath("/", "layout");
+  return done;
+}
+
+async function emptyFamily(db: Awaited<ReturnType<typeof supabase>>, familyId: string, typed: string): Promise<Result> {
   const began = Date.now();
   while (Date.now() - began < 15_000) {
     const { data, error } = await db.rpc("delete_family", { family: familyId, typed: text(typed, 40) });
     if (error) return refusal(error);
     const left = data as { bucket: string; name: string }[];
-    if (!left.length) { revalidatePath("/", "layout"); return { go: "/start" }; }
+    if (!left.length) return { go: "/start" };
     if (!(await removeAudio(db, left))) return { error: NOT_ALL_GONE };
   }
   return { error: NOT_ALL_GONE };
