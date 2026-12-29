@@ -20,9 +20,8 @@ export async function supabase() {
   });
 }
 
+const claims = cache(async () => (signInWorks ? (await (await supabase()).auth.getClaims()).data?.claims : undefined));
 /** The signed-in person's account id, from a verified token. */
-export const getUser = cache(async (): Promise<string | undefined> => {
-  if (!signInWorks) return;
-  const { data } = await (await supabase()).auth.getClaims();
-  return data?.claims.sub;
-});
+export const getUser = async (): Promise<string | undefined> => (await claims())?.sub;
+/** Someone trying it out, with an account but no email. */
+export const isGuest = async (): Promise<boolean> => !!(await claims())?.is_anonymous;

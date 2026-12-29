@@ -1,0 +1,5 @@
+.out { position: absolute; z-index: 3; top: calc(var(--bar) + 4px); right: clamp(6px, 2vw, 28px); }
+.out[data-stay] { position: fixed; }
+.out button { min-height: 44px; padding: 0 12px; color: var(--muted); background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+@media (min-width: 761px) { .out { top: calc(var(--bar) + 22px); } }
+@media print { .out { display: none; } }

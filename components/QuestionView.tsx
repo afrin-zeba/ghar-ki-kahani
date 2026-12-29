@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import type { Family, Question } from "@/lib/types";
 import { Asked } from "./Asked";
 import { RecordPlayer } from "./RecordPlayer";
@@ -18,7 +19,9 @@ export function QuestionView({ family, question }: { family: Family; question: Q
   const find = (key: string) => stories.find((s) => s.id === search.get(key) && s.status === "ready");
   const reading = find("read"), playing = find("play");
   const here = `/f/${family.id}/q/${question.id}`;
-  const close = () => router.replace(here, { scroll: false });
+  const close = () => history.replaceState(null, "", here);
+  // Opening a story no longer loads the page again, and links to audio last an hour.
+  useEffect(() => { const t = setTimeout(() => router.refresh(), 50 * 60_000); return () => clearTimeout(t); }, [family, router]);
 
   return (
     <>

@@ -23,7 +23,7 @@ export default async function BookPage({ params }: { params: Promise<{ familyId:
     <main className={styles.page}>
       <div className={styles.bar}>
         {back}
-        <PrintBook />
+        {family.trial ? <p className="muted">To print it or save it as a PDF, sign in with your email.</p> : <PrintBook />}
         <p className="muted">These are private family stories. Share the book with care.</p>
         {writing > 0 && <p role="status">Writing {writing === 1 ? "1 more chapter" : `${writing} more chapters`}. Until then you see their translated words.</p>}
         {waiting > 0 && <p role="status">{waiting === 1 ? "1 chapter" : `${waiting} chapters`} will be written tomorrow, because today’s limit is reached.</p>}

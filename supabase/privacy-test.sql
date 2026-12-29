@@ -1,10 +1,12 @@
 -- Makes two pretend families, tries to cross between them, and undoes everything.
--- Paste into Supabase's SQL editor after setup.sql, stories.sql, questions.sql, chat.sql, memories.sql, book.sql, own-language.sql, written.sql, retold.sql and approve.sql. Every line of the result must start with PASS.
+-- Paste into Supabase's SQL editor after setup.sql, stories.sql, questions.sql, chat.sql, memories.sql, book.sql, own-language.sql, written.sql, retold.sql, approve.sql and guests.sql. Every line of the result must start with PASS.
 
 do $test$
 declare
   ann constant uuid := gen_random_uuid(); bob constant uuid := gen_random_uuid(); cat constant uuid := gen_random_uuid(); dan constant uuid := gen_random_uuid();
   a uuid; b uuid; bob_person uuid; gran uuid; link text; ours text; said uuid := gen_random_uuid(); note uuid := gen_random_uuid(); told uuid; mine uuid; n int; seen jsonb; eve constant uuid := gen_random_uuid(); ann_person uuid; flat jsonb;
+  gita constant uuid := gen_random_uuid(); hari constant uuid := gen_random_uuid(); g uuid; h uuid; gita_link text; said_story uuid;
+  tiny constant jsonb := '{"name": "Tryout", "me": "n", "people": [{"key": "n", "name": "N", "called": "N"}, {"key": "o", "name": "O", "called": "O"}], "ties": [], "questions": ["salary"], "stories": [], "messages": []}';
   report text[] := '{}';
 begin
   begin
@@ -341,6 +343,106 @@ begin
     exception when others then report := report || 'PASS a signed-out visitor cannot add a parent'::text; end;
     begin perform public.ask_to_join(link, bob_person, null, null); report := report || 'FAIL a signed-out visitor can join'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot join'::text; end;
+
+    -- Guests: Gita and Hari each try it out (013). To the database both are signed in.
+    begin perform public.start_trial(tiny); report := report || 'FAIL not refused: a signed-out visitor cannot start a try-out'::text;
+    exception when others then report := report || ('PASS a signed-out visitor cannot start a try-out'::text); end;
+    begin perform public.clear_trials(); report := report || 'FAIL not refused: a signed-out visitor cannot clear try-outs'::text;
+    exception when others then report := report || ('PASS a signed-out visitor cannot clear try-outs'::text); end;
+    set local role none;
+    insert into auth.users (id, is_anonymous) values (gita, true), (hari, true);
+    delete from public.trials; -- today's real guests must not decide the result
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+    begin perform public.start_trial(tiny); report := report || 'FAIL not refused: someone with an email cannot start a try-out'::text;
+    exception when others then report := report || (case when sqlerrm = 'not_allowed' then 'PASS' else 'FAIL' end || ' someone with an email cannot start a try-out'); end;
+    perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
+    link := public.invite_link(b);
+    perform set_config('request.jwt.claims', json_build_object('is_anonymous', true, 'sub', hari, 'role', 'authenticated')::text, true);
+    h := public.start_trial(tiny);
+    perform set_config('request.jwt.claims', json_build_object('is_anonymous', true, 'sub', gita, 'role', 'authenticated')::text, true);
+    g := public.start_trial(tiny);
+    report := report || (case when public.start_trial(tiny) = g then 'PASS' else 'FAIL' end || ' a second tap opens the same try-out');
+    report := report || (case when (select array_agg(id) from public.families) = array[g] then 'PASS' else 'FAIL' end || ' a guest sees only their own family');
+    report := report || (case when (select count(*) from public.people) = 2 and not exists (select 1 from public.people where family_id <> g) then 'PASS' else 'FAIL' end || ' a guest sees nobody else''s people');
+    begin perform public.create_family('Real', 'Hindi', 'Gita'); report := report || 'FAIL not refused: a guest cannot start a real family'::text;
+    exception when others then report := report || (case when sqlerrm = 'guest' then 'PASS' else 'FAIL' end || ' a guest cannot start a real family'); end;
+    begin perform public.ask_to_join(link, null, ('{"name": "G", "called": "G", "relation": "child", "of": "' || bob_person || '"}')::jsonb, 'Hindi'); report := report || 'FAIL not refused: a guest cannot ask to join a real family'::text;
+    exception when others then report := report || (case when sqlerrm = 'guest' then 'PASS' else 'FAIL' end || ' a guest cannot ask to join a real family'); end;
+    begin perform public.send_message(h, gen_random_uuid(), 'x'); report := report || 'FAIL not refused: a guest cannot write to another guest''s family'::text;
+    exception when others then report := report || (case when sqlerrm = 'not_allowed' then 'PASS' else 'FAIL' end || ' a guest cannot write to another guest''s family'); end;
+    begin perform public.start_story(h, 'salary', bob_person, 5, 1000); report := report || 'FAIL not refused: a guest cannot record in another guest''s family'::text;
+    exception when others then report := report || (case when sqlerrm = 'not_allowed' then 'PASS' else 'FAIL' end || ' a guest cannot record in another guest''s family'); end;
+    begin update public.families set ends_at = null where id = g; report := report || 'FAIL not refused: a guest cannot make a try-out last'::text;
+    exception when others then report := report || ('PASS a guest cannot make a try-out last'::text); end;
+    begin perform 1 from public.trials; report := report || 'FAIL not refused: a guest cannot read what guests used'::text;
+    exception when others then report := report || ('PASS a guest cannot read what guests used'::text); end;
+    begin perform public.start_story(g, 'salary', (select id from public.people where name = 'N'), 301, 1000); report := report || 'FAIL not refused: a guest cannot record longer than 5 minutes'::text;
+    exception when others then report := report || (case when sqlerrm = 'trial_minutes' then 'PASS' else 'FAIL' end || ' a guest cannot record longer than 5 minutes'); end;
+    perform public.start_story(g, 'salary', (select id from public.people where name = 'N'), 200, 1000);
+    said_story := public.start_story(g, 'salary', (select id from public.people where name = 'N'), 200, 1000); -- the first never arrived, so it does not count
+    set local role none;
+    insert into storage.objects (bucket_id, name) values ('stories', g::text || '/x'), ('stories', g::text || '/' || said_story);
+    set local role authenticated;
+    begin perform public.start_story(g, 'salary', (select id from public.people where name = 'N'), 5, 1000); report := report || 'FAIL not refused: a guest records once'::text;
+    exception when others then report := report || (case when sqlerrm = 'trial_recordings' then 'PASS' else 'FAIL' end || ' a guest records once'); end;
+    for i in 1..5 loop perform public.send_message(g, gen_random_uuid(), 'x'); end loop;
+    begin perform public.send_message(g, gen_random_uuid(), 'x'); report := report || 'FAIL not refused: a guest sends 5 messages'::text;
+    exception when others then report := report || (case when sqlerrm = 'trial_messages' then 'PASS' else 'FAIL' end || ' a guest sends 5 messages'); end;
+    perform public.count_search(g); perform public.count_search(g); perform public.count_search(g);
+    begin perform public.count_search(g); report := report || 'FAIL not refused: a guest searches 3 times'::text;
+    exception when others then report := report || (case when sqlerrm = 'trial_searches' then 'PASS' else 'FAIL' end || ' a guest searches 3 times'); end;
+    perform public.add_person(g, 'P', 'P', '[]'); perform public.add_person(g, 'Q', 'Q', '[]');
+    delete from public.people where name in ('P', 'Q');
+    begin perform public.add_person(g, 'R', 'R', '[]'); report := report || 'FAIL not refused: a guest adds 2 people, removed ones included'::text;
+    exception when others then report := report || (case when sqlerrm = 'trial_people' then 'PASS' else 'FAIL' end || ' a guest adds 2 people, removed ones included'); end;
+    gita_link := public.invite_link(g);
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+    set local role none;
+    report := report || (case when (select expires_at <= now() + interval '24 hours' from public.invites where token = gita_link) then 'PASS' else 'FAIL' end || ' a try-out''s invite ends with it');
+    select id into said from public.people where family_id = g and name = 'O';
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+    begin perform public.ask_to_join(gita_link, said, null, 'Hindi'); report := report || 'FAIL not refused: a real account cannot join a try-out'::text;
+    exception when others then report := report || (case when sqlerrm = 'guest_only' then 'PASS' else 'FAIL' end || ' a real account cannot join a try-out'); end;
+    set local role none;
+    delete from storage.objects where name = g::text || '/' || said_story;
+    update public.trials set seconds = 1195;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('is_anonymous', true, 'sub', hari, 'role', 'authenticated')::text, true);
+    begin perform public.start_story(h, 'salary', (select id from public.people where name = 'N'), 6, 1000); report := report || 'FAIL not refused: all guests together stop at 20 minutes a day'::text;
+    exception when others then report := report || (case when sqlerrm = 'trials_full' then 'PASS' else 'FAIL' end || ' all guests together stop at 20 minutes a day'); end;
+    set local role none;
+    update public.trials set guests = 50;
+    set local role anon;
+    begin perform public.let_guest_in(); report := report || 'FAIL not refused: guests stop at 50 a day'::text;
+    exception when others then report := report || (case when sqlerrm = 'many_guests' then 'PASS' else 'FAIL' end || ' guests stop at 50 a day'); end;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('is_anonymous', true, 'sub', hari, 'role', 'authenticated')::text, true);
+    perform set_config('storage.operation', 'storage.object.delete_many', true);
+    delete from storage.objects where name = g::text || '/x';
+    set local role none;
+    report := report || (case when exists (select 1 from storage.objects where name = g::text || '/x') then 'PASS' else 'FAIL' end || ' a guest cannot delete another''s audio while it is in use');
+    update public.families set ends_at = now() - interval '1 minute' where id = g;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('is_anonymous', true, 'sub', gita, 'role', 'authenticated')::text, true);
+    report := report || (case when not exists (select 1 from public.families) and not exists (select 1 from public.people) then 'PASS' else 'FAIL' end || ' a try-out that is over opens for nobody');
+    perform set_config('request.jwt.claims', json_build_object('is_anonymous', true, 'sub', hari, 'role', 'authenticated')::text, true);
+    perform set_config('storage.operation', 'storage.object.list', true);
+    report := report || (case when not exists (select 1 from storage.objects where name = g::text || '/x') then 'PASS' else 'FAIL' end || ' nobody can find or play what an ended try-out left');
+    report := report || (case when public.clear_trials() @> jsonb_build_array(jsonb_build_object('bucket', 'stories', 'name', g::text || '/x')) and public.clear_trials()::text not like '%' || b || '%' then 'PASS' else 'FAIL' end || ' clearing up names the audio of ended try-outs only');
+    perform set_config('storage.operation', 'storage.object.delete_many', true);
+    delete from storage.objects where name = g::text || '/x';
+    perform public.clear_trials();
+    set local role none;
+    report := report || (case when not exists (select 1 from public.families where id = g) and exists (select 1 from public.families where id = h) and exists (select 1 from public.families where id = b) then 'PASS' else 'FAIL' end || ' clearing up deletes ended try-outs and nothing else');
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+    perform public.forget_guest();
+    perform set_config('request.jwt.claims', json_build_object('is_anonymous', true, 'sub', hari, 'role', 'authenticated')::text, true);
+    perform public.forget_guest();
+    set local role none;
+    report := report || (case when exists (select 1 from auth.users where id = ann) and not exists (select 1 from auth.users where id = hari) then 'PASS' else 'FAIL' end || ' leaving deletes a guest''s account, and never a real one');
 
     raise exception 'undo';
   exception when others then

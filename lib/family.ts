@@ -7,7 +7,7 @@ import { inLanguage } from "./language";
 import { plan, questions, weekOf, type Ask } from "./questions";
 import { when } from "./years";
 import { inOrder, reading } from "./chapters";
-import type { Chapter, Family, Message, Moment, Person, Question, Story } from "./types";
+import type { Asking, Chapter, Family, Message, Moment, Person, Question, Story } from "./types";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const COLOURS = families.saxena.people.map((p) => p.label);
@@ -22,8 +22,8 @@ export const toPerson = (r: Row): Person => ({
   label: COLOURS[parseInt(r.id.slice(0, 8), 16) % COLOURS.length],
 });
 
-type StoryRow = { id: string; question_id: string; person_id: string; recorded_by: string | null; seconds: number; status: string; silent: boolean; waits_on: string | null; language: string | null; title: string; summary: string; created_at: string };
-const toStory = (r: StoryRow, today: string, mine: boolean): Story => {
+type StoryRow = { id: string; question_id: string; person_id: string; recorded_by: string | null; seconds: number; status: string; silent: boolean; waits_on: string | null; language: string | null; title: string; summary: string; created_at: string; sample: string | null };
+const toStory = (r: StoryRow, today: string, mine: boolean, trial: boolean): Story => {
   const lang = r.language?.split("-")[0].replace("od", "or"); // Sarvam's code for Odia is its own
   return {
     id: r.id,
@@ -32,10 +32,10 @@ const toStory = (r: StoryRow, today: string, mine: boolean): Story => {
     at: r.created_at,
     title: r.title,
     summary: r.summary,
-    status: r.status === "ready" ? "ready" : r.status === "failed" ? (r.silent ? "silent" : "failed") : r.waits_on === today ? "waiting" : "processing",
+    status: r.status === "ready" ? "ready" : r.status === "failed" ? (r.silent ? "silent" : "failed") : r.waits_on === today ? "waiting" : trial && r.status === "uploaded" ? "turn" : "processing",
     language: lang ? new Intl.DisplayNames("en", { type: "language" }).of(lang)! : "",
     lang,
-    audio: "",
+    audio: r.sample ?? "",
     durationSeconds: r.seconds,
     segments: [],
     events: [],
@@ -51,7 +51,7 @@ export async function openStories(family: Family, stories: Story[]): Promise<Sto
   const { data: links, error } = await db.storage.from("stories").createSignedUrls(stories.map((s) => `${family.id}/${s.id}`), 3600);
   if (error) throw new Error(error.message);
   return Promise.all(stories.map(async (story, i) => {
-    const audio = links[i].signedUrl ?? "";
+    const audio = story.audio || (links[i].signedUrl ?? "");
     if (story.status !== "ready") return { ...story, audio };
     const [words, moments, lines] = await Promise.all([
       db.from("segments").select("voice, person_id, starts, ends, text, text_en").eq("story_id", story.id).order("n"),
@@ -97,11 +97,11 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
   const db = await supabase();
   // The database itself returns nothing for a family this person is not in.
   const [family, people, ties, members, told, rows, chapters, asking] = await Promise.all([
-    db.from("families").select("name, language, created_at, deleting").eq("id", id).maybeSingle(),
+    db.from("families").select("name, language, created_at, deleting, ends_at, trial_uses").eq("id", id).maybeSingle(),
     db.from("people").select("id, name, family_name, birth_year, death_year").eq("family_id", id).order("created_at"),
     db.from("relationships").select("from_id, to_id, kind").eq("family_id", id),
     db.from("members").select("user_id, person_id, language").eq("family_id", id).order("joined_at"),
-    db.from("stories").select("id, question_id, person_id, recorded_by, seconds, status, silent, waits_on, language, title, summary, created_at, searchable").eq("family_id", id).order("created_at"),
+    db.from("stories").select("id, question_id, person_id, recorded_by, seconds, status, silent, waits_on, language, title, summary, created_at, searchable, sample").eq("family_id", id).order("created_at"),
     db.from("questions").select("question_id, week, current, asked_at").eq("family_id", id),
     db.from("chapters").select("story_id, done, waits_on").eq("family_id", id),
     db.rpc("waiting", { family: id }),
@@ -111,7 +111,7 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
   if (!family.data) notFound();
   const me = members.data!.find((m) => m.user_id === user), meId = me?.person_id;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const stories = (told.data as StoryRow[]).filter((s) => s.status !== "uploading").map((s) => toStory(s, today, s.recorded_by === user || s.person_id === meId));
+  const stories = (told.data as StoryRow[]).filter((s) => s.status !== "uploading").map((s) => toStory(s, today, s.recorded_by === user || s.person_id === meId, !!family.data!.ends_at));
 
   const created = family.data.created_at, language = me?.language ?? family.data.language;
   const now = new Date().toISOString(), week = weekOf(now, created);
@@ -132,9 +132,10 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
     language,
     working: told.data!.filter((s) => (s.status === "ready" ? !s.searchable && s.waits_on !== today : s.status !== "failed")).map((s) => s.id)
       .concat(chapters.data!.filter((c) => !c.done && c.waits_on !== today).map((c) => `book ${c.story_id}`)).join(),
+    trial: family.data.ends_at ? { recorded: told.data!.some((s) => s.status !== "uploading" && !s.sample) || (!!family.data.trial_uses.recordings && !told.data!.some((s) => s.status === "uploading")) } : undefined,
     deleting: family.data.deleting,
     joined: members.data!.map((m) => m.person_id),
-    asking: asking.data,
+    asking: asking.data.map((a: Asking) => ({ ...a, email: a.email || "Guest" })),
     people: people.data!.map(toPerson),
     relationships: ties.data!.map((t) => ({ from: t.from_id, to: t.to_id, kind: t.kind })),
     stories,
@@ -167,12 +168,13 @@ export async function openBook(family: Family, person: Person): Promise<Chapter[
 
 const PAGE = 100;
 /** The newest messages, or those from a moment on and a page before it, with the ready stories told between them. */
-export async function openChat(family: Family, from: string) {
+export async function openChat(id: string, from: string) {
+  if (!UUID.test(id)) return;
   const db = await supabase();
   // Asked first, so that whatever arrives while the rest loads still counts as news.
-  const news = await db.rpc("chat_news", { family: family.id });
+  const news = await db.rpc("chat_news", { family: id });
   if (news.error) throw new Error(news.error.message);
-  const list = () => db.from("messages").select("id, person_id, at, text, bytes, question_id").eq("family_id", family.id);
+  const list = () => db.from("messages").select("id, person_id, at, text, bytes, question_id, sample").eq("family_id", id);
   const start = Number.isNaN(Date.parse(from)) ? undefined : from;
   const older = await (start ? list().lt("at", start) : list()).order("at", { ascending: false }).limit(PAGE + 1);
   if (older.error) throw new Error(older.error.message);
@@ -184,15 +186,16 @@ export async function openChat(family: Family, from: string) {
     if (data.length < 1000) break;
   }
   const more = older.data.length > PAGE;
-  const notes = rows.filter((r) => r.bytes).map((r) => `${family.id}/${r.id}`);
+  const notes = rows.filter((r) => r.bytes).map((r) => `${id}/${r.id}`);
   const links = notes.length ? await db.storage.from("notes").createSignedUrls(notes, 3600) : { data: [], error: null };
   if (links.error) throw new Error(links.error.message);
   const audio = new Map(links.data.map((l) => [l.path, l.signedUrl]));
+  const family = await getFamily(id);
   const name = (id: string) => (id === family.meId ? "You" : family.people.find((p) => p.id === id)!.familyName);
   const title = (id: string) => [...family.questions, ...family.unasked].find((q) => q.id === id)?.title ?? "another one";
   const messages: Message[] = [
     ...rows.map((r) => ({
-      id: r.id, fromId: r.person_id, at: r.at, audio: r.bytes ? audio.get(`${family.id}/${r.id}`) ?? "" : undefined, notice: !!r.question_id,
+      id: r.id, fromId: r.person_id, at: r.at, audio: r.sample ?? (r.bytes ? audio.get(`${id}/${r.id}`) ?? "" : undefined), notice: !!r.question_id,
       text: r.question_id ? `${name(r.person_id)} changed this week’s question to “${title(r.question_id)}”` : r.text ?? undefined,
     })),
     ...family.stories.filter((s) => s.status === "ready" && (!more || s.at! >= rows[0].at)).map((s) => ({ id: s.id, fromId: s.speakerId, at: s.at!, storyId: s.id })),

@@ -275,7 +275,7 @@ export function Chat({ family, news }: { family: Family; news?: News }) {
                     <span>Hear the story</span>
                   </Link>
                 )}
-                {m.state === "sending" && <p className={styles.small}>Sending</p>}
+                {m.state === "sending" && <p className={`${styles.small} ${styles.late}`}>Sending</p>}
                 {m.state === "failed" && <p role="alert" className={styles.small}>Not sent. {m.error} <button type="button" onClick={() => deliver(m)}>Try again</button></p>}
                 {news && mine && !m.state && !story && <p className={styles.small}><button type="button" aria-label={m.text ? `Delete message: ${m.text.slice(0, 40)}` : "Delete voice note"} disabled={erase.busy} onClick={() => remove(m)}>Delete</button></p>}
               </div>

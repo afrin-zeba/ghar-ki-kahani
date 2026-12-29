@@ -1,6 +1,8 @@
-.page { max-width: 760px; min-height: 100dvh; margin: 0 auto; padding: 0 clamp(16px, 3vw, 28px); }
-.head { position: sticky; z-index: 2; top: 0; padding: 20px 0 26px; background: linear-gradient(var(--bg) 88%, transparent); }
-.name { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.page { max-width: 760px; min-height: var(--screen); margin: 0 auto; padding: 0 clamp(16px, 3vw, 28px); }
+.head { position: sticky; z-index: 2; top: var(--bar); padding: 20px 0 26px; background: linear-gradient(var(--bg) 88%, transparent); }
+.name { padding-right: 76px; }
+.late { animation: late 0s 2s both; }
+@keyframes late { from { visibility: hidden; } }
 .head h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); }
 .talk { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
 .talk li { display: flex; align-items: start; gap: 12px; animation: said 0.55s var(--ease) both; }

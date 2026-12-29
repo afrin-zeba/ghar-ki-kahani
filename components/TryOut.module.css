@@ -1,0 +1,7 @@
+.try { display: grid; justify-items: start; gap: 8px; margin-top: 12px; }
+div.try p { margin: 0; font: 400 1rem/1.5 var(--font-mukta), sans-serif; } /* the welcome page makes its own text large */
+.bar { position: sticky; z-index: 9; top: 0; display: flex; align-items: center; justify-content: center; gap: 14px; height: var(--bar); padding: 0 12px; font-size: 1rem; color: var(--paper-ink); background: var(--paper); white-space: nowrap; }
+.bar a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.short { display: none; }
+@media (max-width: 760px) { .long { display: none; } .short { display: inline; } }
+@media print { .bar { display: none; } }

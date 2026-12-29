@@ -5,6 +5,7 @@ import { retryStory } from "@/app/actions";
 import type { Family, Story } from "@/lib/types";
 import { Disc } from "./Disc";
 import { EditStory } from "./EditStory";
+import { StoryLink } from "./StoryLink";
 import styles from "./StoryRow.module.css";
 import { useSend } from "./useSend";
 
@@ -30,6 +31,7 @@ export function StoryRow({ family, story, onPersonPage }: { family: Family; stor
         {story.title && <h2>{story.title}</h2>}
         {status === "ready" && <p>{story.summary}</p>}
         {status === "processing" && <p role="status" className={styles.working}>Writing this story down. It will be ready in a few minutes.</p>}
+        {status === "turn" && <p role="status" className={styles.working}>Waiting for its turn. It is saved.</p>}
         {status === "waiting" && <p role="status">The recording is safe. So many stories came in today that this one will be written down tomorrow.</p>}
         {status === "silent" && <p>No words could be heard in this recording. Listen to it, then record again a little closer.</p>}
         {status === "failed" && <p role="alert">This recording could not be written down. The audio is safe.</p>}
@@ -38,8 +40,8 @@ export function StoryRow({ family, story, onPersonPage }: { family: Family; stor
       </div>
       {status === "ready" && (
         <div className={styles.ways}>
-          <Link className="btn quiet" scroll={false} href={`${href}?read=${story.id}`}>Read in English</Link>
-          <Link className="btn" scroll={false} href={`${href}?play=${story.id}`}>Listen{story.language !== "English" && ` in ${story.language}`}</Link>
+          <StoryLink className="btn quiet" href={`${href}?read=${story.id}`}>Read in English</StoryLink>
+          <StoryLink className="btn" href={`${href}?play=${story.id}`}>Listen{story.language !== "English" && ` in ${story.language}`}</StoryLink>
         </div>
       )}
       {status === "failed" && <div className={styles.ways}><button type="button" className="btn quiet" disabled={busy} onClick={() => send(() => retryStory(story.id))}>Try again</button></div>}

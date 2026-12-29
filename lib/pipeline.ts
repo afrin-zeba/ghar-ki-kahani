@@ -1,5 +1,6 @@
 import "server-only";
-import { asPassage, batches, createTranscription, describe, embed, Hopeless, readTranscription, Refused, retell, startTranscription, tidy, translate } from "./sarvam";
+import { asPassage, batches, Busy, createTranscription, describe, embed, Hopeless, readTranscription, Refused, retell, startTranscription, tidy, translate } from "./sarvam";
+import { strays, withoutFillers } from "./chapters";
 import { supabase } from "./supabase";
 
 /** Does one step for one unfinished story in this family. The database hands out the step and saves the result. */
@@ -52,7 +53,7 @@ export async function advance(family: string): Promise<{ changed: boolean; more:
     return { changed: true, more: true, again: true };
   } catch (e) {
     console.error("story step:", story.status, (e as Error).message);
-    await save({ failed: e instanceof Hopeless });
+    await save(e instanceof Busy ? { wait: true } : { failed: e instanceof Hopeless });
     return { changed: e instanceof Hopeless, more: true, again: false };
   }
 }
@@ -60,6 +61,12 @@ export async function advance(family: string): Promise<{ changed: boolean; more:
 type Said = { n: number; text: string; teller: boolean; mark: string };
 
 /** Tells some paragraphs of a recording as a story. A part that Sarvam cannot tell without adding or losing something is only tidied, or else keeps the translated words. */
+const tooBusy = async (db: Awaited<ReturnType<typeof supabase>>, story: string, telling: boolean, changed = false) => {
+  const { error } = await db.rpc("too_busy", { story, telling });
+  if (error) console.error("too busy:", error.message);
+  return { changed, more: true, again: false };
+};
+
 async function write(family: string) {
   const db = await supabase();
   const claim = await db.rpc("claim_chapter", { family });
@@ -67,20 +74,32 @@ async function write(family: string) {
   const { story, lines, said, first, changed, more } = claim.data as { story: string | null; lines: Said[]; said: string[]; first: number | null; changed: boolean; more: boolean };
   if (!story) return { changed, more, again: false };
   const orElse = <T,>(other: () => T) => (e: unknown) => { if (e instanceof Refused) return other(); throw e; };
-  const parts: Said[][] = []; // the teller's unbroken runs. Other people's words stay as they are
+  const all = await db.from("segments").select("n, voice, person_id, text_en").eq("story_id", story).order("n");
+  if (all.error) throw new Error(all.error.message);
+  const hidden = strays(all.data.map((s) => ({ voice: s.voice, personId: s.person_id, textEn: s.text_en ?? "" })));
+  const stray = new Set(all.data.filter((_, i) => hidden[i]).map((s) => s.n));
+  const heard = said.filter((_, i) => !hidden[i]);
+  const parts: Said[][] = []; // the teller's unbroken runs, which a stray voice does not break. Other people's words stay as they are
   for (const line of lines) {
-    const last = parts.at(-1)?.at(-1);
-    if (last?.teller && line.teller && last.n === line.n - 1) parts.at(-1)!.push(line);
+    const part = parts.at(-1), who = part?.find((p) => !stray.has(p.n));
+    if (part && part.at(-1)!.n === line.n - 1 && (!who || stray.has(line.n) || (who.teller && line.teller))) part.push(line);
     else parts.push([line]);
   }
   let wrote: object[] | null = null;
   try {
-    wrote = await Promise.all(parts.map(async (part) => ({
-      n: part[0].n, upto: part.at(-1)!.n, marks: part.map((p) => p.mark),
-      text: !part[0].teller ? part[0].text : await retell(part.map((p) => p.text).join(" "), said, part[0].n === first)
-        .catch(orElse(async () => (await Promise.all(part.map((p) => tidy(p.text, said).catch(orElse(() => p.text))))).join("\n\n"))),
-    })));
-  } catch (e) { console.error("chapter step:", (e as Error).message); }
+    wrote = await Promise.all(parts.map(async (part) => {
+      const kept = part.filter((p) => !stray.has(p.n)), texts = kept.map((p) => withoutFillers(p.text)).filter(Boolean);
+      return {
+        n: part[0].n, upto: part.at(-1)!.n, marks: part.map((p) => p.mark),
+        text: !kept.length || !texts.length ? part[0].text // nothing to tell; reading() does not show a stray voice
+          : !kept[0].teller ? texts[0] : await retell(texts.join(" "), heard, kept.some((p) => p.n === first))
+            .catch(orElse(async () => (await Promise.all(texts.map((text) => tidy(text, heard).catch(orElse(() => text))))).join("\n\n"))),
+      };
+    }));
+  } catch (e) {
+    console.error("chapter step:", (e as Error).message);
+    if (e instanceof Busy) return tooBusy(db, story, true, changed);
+  }
   const { data: done, error } = await db.rpc("save_chapter", { story, lines: wrote });
   if (error) throw new Error(error.message);
   return { changed: changed || (done as boolean), more: true, again: !!wrote };
@@ -97,7 +116,10 @@ async function prepare(family: string) {
   try {
     const meanings = await embed(passages.map((p) => asPassage(p.who, p.text)));
     made = passages.map((p, i) => ({ n: p.n, mark: p.mark, meaning: meanings[i] }));
-  } catch (e) { console.error("search step:", (e as Error).message); }
+  } catch (e) {
+    console.error("search step:", (e as Error).message);
+    if (e instanceof Busy) return tooBusy(db, story, false);
+  }
   const { data: done, error } = await db.rpc("save_passages", { story, made });
   if (error) throw new Error(error.message);
   return { changed: done as boolean, more: true, again: !!made };

@@ -56,7 +56,7 @@ export type Story = {
   at?: string; // when it was recorded. Missing in the sample
   title: string;
   summary: string;
-  status: "ready" | "processing" | "waiting" | "silent" | "failed"; // waiting: until tomorrow, a daily limit was reached
+  status: "ready" | "processing" | "turn" | "waiting" | "silent" | "failed"; // turn: until another guest's is written down. waiting: until tomorrow, a daily limit was reached
   language: string;
   lang?: string; // for screen readers, such as "ta"
   audio: string;
@@ -98,6 +98,7 @@ export type Family = {
   meId?: string;
   language?: string; // this person's own for questions, or else the family's. Missing on the sample family, which is in Hindi
   working?: string; // the recordings still being written down or made searchable, and stories still being written
+  trial?: { recorded: boolean }; // a guest is trying it out, and whether their one recording is made
   deleting?: boolean; // someone began deleting it and has not finished
   joined?: string[]; // people with an account, whoever joined first at the front. Missing on the sample family, which cannot be changed
   asking?: Asking[]; // waiting for a yes, whoever asked first at the front

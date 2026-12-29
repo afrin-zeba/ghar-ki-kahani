@@ -1,9 +1,9 @@
-.wall { min-height: 100dvh; padding-bottom: 110px; background: radial-gradient(80% 700px at 50% 10%, #46301f, transparent), var(--bg); }
-.header { display: flex; flex-wrap: wrap; align-items: start; gap: 14px 24px; padding: 24px clamp(18px, 3vw, 40px) 44px; }
+.wall { min-height: var(--screen); padding-bottom: 110px; background: radial-gradient(80% 700px at 50% 10%, #46301f, transparent), var(--bg); }
+.header { display: flex; flex-wrap: wrap; align-items: start; gap: 14px 24px; padding: 24px 128px 44px clamp(18px, 3vw, 40px); }
 .header > :first-child { flex: 1 1 320px; }
 .header h1 { font-size: clamp(2.8rem, 7vw, 4.4rem); }
 .empty { max-width: 520px; margin: 0 auto; padding: 10vh 24px; text-align: center; }
 .empty h1 { margin-bottom: 14px; font-size: 3rem; }
 .empty a { margin-top: 26px; }
 .ways { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.out { min-height: 44px; padding: 0 12px; color: var(--muted); background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 760px) { .header { padding: 48px 18px 44px; } }

@@ -5,7 +5,8 @@ import { SignIn } from "@/components/SignIn";
 import { Split } from "@/components/Split";
 import { toPerson } from "@/lib/family";
 import type { Person } from "@/lib/types";
-import { getUser, signInWorks, supabase } from "@/lib/supabase";
+import { TryOut } from "@/components/TryOut";
+import { getUser, isGuest, signInWorks, supabase } from "@/lib/supabase";
 
 // An invite link is a key to the family: keep it out of search engines and other sites' logs.
 export const metadata = { title: "Join your family", robots: { index: false }, referrer: "no-referrer" as const };
@@ -33,11 +34,13 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
       </Split>
     );
   }
+  const user = await getUser(), guest = await isGuest();
   const from = invite.from ?? "Your family";
   return (
     <Split print="friend">
-      {(await getUser())
-        ? <Join token={token} family={invite.family} from={from} language={invite.language} people={invite.people.map(toPerson)} free={invite.people.filter((p: Person & { free: boolean }) => p.free).map((p: Person) => p.id)} ties={invite.ties} asked={invite.asked ?? undefined} />
+      {user && (invite.trial || !guest) // a guest needs an email for a real family
+        ? <Join token={token} family={invite.family} from={from} language={invite.language} people={invite.people.map(toPerson)} free={invite.people.filter((p: Person & { free: boolean }) => p.free).map((p: Person) => p.id)} ties={invite.ties} asked={invite.asked ?? undefined} guest={guest} />
+        : invite.trial ? <><div><p className="muted">{from} invited you</p><h1>Join the {invite.family} family</h1></div><TryOut join /></>
         : <SignIn title={`Join the ${invite.family} family`} lead={`${from} invited you`} />}
     </Split>
   );

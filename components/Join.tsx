@@ -11,10 +11,10 @@ import styles from "./Start.module.css";
 import { Tree } from "./Tree";
 import { useSend } from "./useSend";
 
-type Props = { token: string; family: string; from: string; language: string; people: Person[]; free: string[]; ties: Relationship[]; asked?: string };
+type Props = { token: string; family: string; from: string; language: string; people: Person[]; free: string[]; ties: Relationship[]; asked?: string; guest?: boolean };
 
 /** Choose who you are, or add yourself, and ask. Then wait for a yes. */
-export function Join({ token, family, from, language, people, free, ties, asked }: Props) {
+export function Join({ token, family, from, language, people, free, ties, asked, guest }: Props) {
   const [who, setWho] = useState<string>();
   const [changing, setChanging] = useState(false);
   const { busy, error, send } = useSend();
@@ -49,7 +49,7 @@ export function Join({ token, family, from, language, people, free, ties, asked 
         </>
       )}
       <Language label="Language for your weekly question" defaultValue={language} />
-      <p className="muted">Your family will see your email address, so they know it is you.</p>
+      {!guest && <p className="muted">Your family will see your email address, so they know it is you.</p>}
       <button className="btn" disabled={!(person || added) || busy}>{busy ? "Asking" : person ? `Ask to join as ${person.familyName}` : added ? "Ask to join" : "Choose who you are"}</button>
       {error && <p role="alert" className={styles.problem}>{error}</p>}
     </form>
