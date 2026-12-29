@@ -1,4 +1,4 @@
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { Result } from "@/app/actions";
 
@@ -11,7 +11,7 @@ export function useSend() {
     setError("");
     let result: T;
     try { result = await action(); }
-    catch { return setError("No connection. Check your internet and try again."); }
+    catch (e) { unstable_rethrow(e); return setError("No connection. Check your internet and try again."); }
     if (result.error) return setError(result.error);
     done?.(result);
     if (result.go) router.push(result.go);

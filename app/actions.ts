@@ -66,7 +66,7 @@ export async function tryOut(): Promise<Result> {
   if (error) return refusal(error);
   after(() => clearTrials(db));
   revalidatePath("/", "layout");
-  return { go: `/f/${data}` };
+  redirect(`/f/${data}`); // the family comes with this answer, instead of the welcome page again and then another trip
 }
 
 /** Someone with an invite to a try-out family. */

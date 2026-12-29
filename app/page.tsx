@@ -20,7 +20,7 @@ export default async function Welcome() {
           <Link className="btn quiet" href="/join">I have an invite</Link>
         </div>
         {!mine && signInWorks && <TryOut />}
-        <Link className={styles.look} href="/f/saxena">Look around a sample family</Link>
+        <Link className={styles.look} href="/f/saxena" prefetch>Look around a sample family</Link>
       </div>
     </main>
   );
