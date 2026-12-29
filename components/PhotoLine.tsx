@@ -193,8 +193,12 @@ export function PhotoLine({ family, asList }: { family: Family; asList: boolean 
       return {
         scene, camera,
         resize: (w, h) => {
-          const half = Math.max(3.45, 2.02 / (w / h));
+          // The peg and its picture reach from 2.2 above the middle to 0.95 below. They hang between the heading and the tallest caption.
+          const [head, captions] = [el.previousElementSibling as HTMLElement, el.nextElementSibling as HTMLElement];
+          const top = head.offsetHeight, bottom = captions.offsetTop;
+          const half = Math.max(3.45, 2.02 / (w / h), (1.575 * h) / Math.max(80, bottom - top));
           camera.fov = (2 * Math.atan(half / 10) * 180) / Math.PI;
+          camera.setViewOffset(w, h, 0, Math.max(0, h / 2 + (0.95 * h) / (2 * half) - bottom), w, h);
           unitsPerPixel = (half * 2) / h / SPACING;
         },
         frame: (dt, time) => {
