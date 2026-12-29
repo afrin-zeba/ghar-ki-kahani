@@ -1,5 +1,5 @@
 -- Makes two pretend families, tries to cross between them, and undoes everything.
--- Paste into Supabase's SQL editor after setup.sql, stories.sql, questions.sql, chat.sql, memories.sql, book.sql, own-language.sql, written.sql and retold.sql. Every line of the result must start with PASS.
+-- Paste into Supabase's SQL editor after setup.sql, stories.sql, questions.sql, chat.sql, memories.sql, book.sql, own-language.sql, written.sql, retold.sql and approve.sql. Every line of the result must start with PASS.
 
 do $test$
 declare
@@ -75,9 +75,13 @@ begin
     exception when others then report := report || 'PASS cannot move a person to another family'::text; end;
     begin perform 1 from public.invites; report := report || 'FAIL can list invites'::text;
     exception when others then report := report || 'PASS cannot list invites'::text; end;
-    begin perform public.accept_invite(link, bob_person); report := report || 'FAIL two accounts can be one person'::text;
+    begin perform public.ask_to_join(link, bob_person, null, null); report := report || 'FAIL two accounts can be one person'::text;
     exception when others then report := report || 'PASS two accounts cannot be one person'::text; end;
-    begin perform public.accept_invite(link, gran); report := report || 'FAIL can join as someone from another family'::text;
+    begin perform public.ask_to_join(link, null, jsonb_build_object('name', 'Spy', 'called', 'Spy', 'relation', 'child', 'of', gran, 'also', '[]'::jsonb), null); report := report || 'FAIL can ask to be tied to someone from another family'::text;
+    exception when others then report := report || 'PASS cannot ask to be tied to someone from another family'::text; end;
+    begin perform public.add_parent(b, bob_person, bob_person); report := report || 'FAIL can add a parent in another family'::text;
+    exception when others then report := report || (case when sqlerrm = 'not_allowed' then 'PASS' else 'FAIL' end || ' cannot add a parent in another family'); end;
+    begin perform public.ask_to_join(link, gran, null, null); report := report || 'FAIL can join as someone from another family'::text;
     exception when others then report := report || 'PASS cannot join as someone from another family'::text; end;
 
     select (select count(*) from public.stories) + (select count(*) from public.segments) + (select count(*) from public.events) into n;
@@ -204,7 +208,37 @@ begin
     exception when others then report := report || 'PASS the last member cannot leave'::text; end;
 
     perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
-    perform public.accept_invite(ours, gran);
+    seen := public.read_invite(ours);
+    report := report || (case when jsonb_array_length(seen -> 'people') > 0 and not seen::text ~ 'birth|death' then 'PASS' else 'FAIL' end || ' an invite shows the tree after sign-in, without years');
+    perform public.ask_to_join(ours, gran, null, 'Bengali');
+    select (select count(*) from public.families) + (select count(*) from public.people) + (select count(*) from public.members) + (select count(*) from public.stories) + (select count(*) from public.messages) + (select count(*) from storage.objects) into n;
+    report := report || (case when n = 0 and public.waiting(a) = '[]' and public.read_invite(ours) ->> 'asked' is not null then 'PASS' else 'FAIL' end || ' someone waiting sees nothing of the family');
+    begin perform public.answer_request(a, cat, true, null); report := report || 'FAIL can approve themself'::text;
+    exception when others then report := report || 'PASS cannot approve themself'::text; end;
+    begin perform 1 from public.join_requests; report := report || 'FAIL can read requests directly'::text;
+    exception when others then report := report || 'PASS cannot read requests directly'::text; end;
+    begin update public.join_requests set rejected = false; report := report || 'FAIL can change a request directly'::text;
+    exception when others then report := report || 'PASS cannot change a request directly'::text; end;
+    perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
+    perform public.ask_to_join(ours, gran, null, null);
+    perform set_config('request.jwt.claims', json_build_object('sub', bob, 'email', 'bob@test.invalid', 'role', 'authenticated')::text, true);
+    report := report || (case when public.waiting(a) = '[]' then 'PASS' else 'FAIL' end || ' cannot list who is waiting in another family');
+    begin perform public.answer_request(a, cat, true, null); report := report || 'FAIL can answer a request in another family'::text;
+    exception when others then report := report || 'PASS cannot answer a request in another family'::text; end;
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
+    report := report || (case when jsonb_array_length(public.waiting(a)) = 2 and public.waiting(a) #>> '{0,email}' = 'cat@test.invalid' then 'PASS' else 'FAIL' end || ' a member sees who is waiting, and their email');
+    perform public.answer_request(a, cat, true, null);
+    report := report || (case when public.waiting(a) = '[]' and (select language from public.members where user_id = cat) = 'Bengali' and not exists (select 1 from public.members where user_id = eve) then 'PASS' else 'FAIL' end || ' of two asking to be one person, only the approved one joins, in their language');
+    perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
+    perform public.ask_to_join(ours, null, jsonb_build_object('name', 'Eve', 'called', 'Eve', 'relation', 'child', 'of', gran, 'also', '[]'::jsonb), null);
+    perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
+    select count(*) into n from public.people;
+    perform public.answer_request(a, eve, false, null);
+    report := report || (case when n = (select count(*) from public.people) and public.waiting(a) = '[]' then 'PASS' else 'FAIL' end || ' any member can reject, and no card is made');
+    perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
+    begin perform public.ask_to_join(ours, null, jsonb_build_object('name', 'Eve', 'called', 'Eve', 'relation', 'child', 'of', gran, 'also', '[]'::jsonb), null); report := report || 'FAIL someone rejected can ask again with the same link'::text;
+    exception when others then report := report || (case when sqlerrm = 'rejected' then 'PASS' else 'FAIL' end || ' someone rejected cannot ask again with the same link'); end;
+    perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
     select person_id into ann_person from public.members where user_id = ann;
     perform public.set_language(a, 'Tamil');
     report := report || (case when (select language from public.members where user_id = cat) = 'Tamil' and (select language from public.members where user_id = ann) is null then 'PASS' else 'FAIL' end || ' choosing a language changes nobody else''s');
@@ -231,15 +265,26 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub', cat, 'email', 'cat@test.invalid', 'role', 'authenticated')::text, true);
     select (select count(*) from public.people) + (select count(*) from public.stories) + (select count(*) from public.messages) + (select count(*) from storage.objects) into n;
     report := report || (case when n = 0 then 'PASS' else 'FAIL' end || ' someone removed sees nothing any more');
-    begin perform public.accept_invite(ours, gran); report := report || 'FAIL someone removed can come back with an old invite'::text;
+    begin perform public.ask_to_join(ours, gran, null, null); report := report || 'FAIL someone removed can come back with an old invite'::text;
     exception when others then report := report || 'PASS someone removed cannot come back with an old invite'::text; end;
 
     perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
     report := report || (case when (select count(*) from public.messages where family_id = a) = 4 and (select count(*) from public.people where id = gran) = 1 then 'PASS' else 'FAIL' end || ' their card and the family''s messages stay');
     ours := public.invite_link(a);
     perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
-    perform public.accept_invite(ours, gran);
+    perform public.ask_to_join(ours, gran, null, null);
     perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
+    perform public.stop_invites(a);
+    report := report || (case when public.waiting(a) = '[]' then 'PASS' else 'FAIL' end || ' stopping the links ends the requests');
+    ours := public.invite_link(a);
+    perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
+    perform public.ask_to_join(ours, null, jsonb_build_object('name', 'Eve', 'called', 'Eve', 'relation', 'child', 'of', gran, 'also', '[]'::jsonb), null);
+    perform set_config('request.jwt.claims', json_build_object('sub', ann, 'email', 'ann@test.invalid', 'role', 'authenticated')::text, true);
+    perform public.answer_request(a, eve, true, jsonb_build_array(jsonb_build_object('person', gran, 'kind', 'parent_of', 'forward', false)));
+    select person_id into mine from public.members where user_id = eve;
+    report := report || (case when exists (select 1 from public.relationships where from_id = gran and to_id = mine) then 'PASS' else 'FAIL' end || ' someone new gets their card, tie and place together');
+    begin perform public.add_parent(a, mine, ann_person); report := report || 'FAIL someone unrelated can become a parent'::text;
+    exception when others then report := report || (case when sqlerrm = 'not_parent' then 'PASS' else 'FAIL' end || ' only the husband or wife of the one parent can be added as the second'); end;
     perform public.leave_family(a);
     report := report || (case when (select count(*) from public.families where id = a) = 0 then 'PASS' else 'FAIL' end || ' someone who left sees nothing any more');
     perform set_config('request.jwt.claims', json_build_object('sub', eve, 'email', 'eve@test.invalid', 'role', 'authenticated')::text, true);
@@ -258,7 +303,7 @@ begin
     set local role anon;
     perform set_config('request.jwt.claims', '{"role":"anon"}', true);
     seen := public.read_invite(link);
-    report := report || (case when seen ->> 'family' = 'Bobs' and seen -> 'people' = '[]' and seen ->> 'member' is null and seen ->> 'language' is null then 'PASS' else 'FAIL' end || ' a signed-out visitor sees only the family name on an invite');
+    report := report || (case when seen ->> 'family' = 'Bobs' and seen -> 'people' = '[]' and seen -> 'ties' = '[]' and seen ->> 'member' is null and seen ->> 'language' is null then 'PASS' else 'FAIL' end || ' a signed-out visitor sees only the family name on an invite');
     report := report || (case when public.read_invite('made-up') is null then 'PASS' else 'FAIL' end || ' a made-up invite shows nothing');
     begin perform public.set_language(b, 'Tamil'); report := report || 'FAIL a signed-out visitor can choose a language'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot choose a language'::text; end;
@@ -288,7 +333,13 @@ begin
     exception when others then report := report || 'PASS a signed-out visitor cannot delete a family'::text; end;
     begin perform public.create_family('Nobodys', 'Hindi', 'Nobody'); report := report || 'FAIL a signed-out visitor can start a family'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot start a family'::text; end;
-    begin perform public.accept_invite(link, bob_person); report := report || 'FAIL a signed-out visitor can join'::text;
+    begin perform public.waiting(b); report := report || 'FAIL a signed-out visitor can list who is waiting'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot list who is waiting'::text; end;
+    begin perform public.answer_request(b, cat, true, null); report := report || 'FAIL a signed-out visitor can approve someone'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot approve someone'::text; end;
+    begin perform public.add_parent(b, bob_person, bob_person); report := report || 'FAIL a signed-out visitor can add a parent'::text;
+    exception when others then report := report || 'PASS a signed-out visitor cannot add a parent'::text; end;
+    begin perform public.ask_to_join(link, bob_person, null, null); report := report || 'FAIL a signed-out visitor can join'::text;
     exception when others then report := report || 'PASS a signed-out visitor cannot join'::text; end;
 
     raise exception 'undo';

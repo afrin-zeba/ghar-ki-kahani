@@ -13,7 +13,7 @@ export default async function FamilyLayout({ children, params }: { children: Rea
     <WeekProvider family={family}>
       {children}
       {family.working && <Working key={family.working} familyId={familyId} />}
-      <Dock familyId={familyId} />
+      <Dock familyId={familyId} asking={family.asking?.length} />
     </WeekProvider>
   );
 }

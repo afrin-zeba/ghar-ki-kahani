@@ -120,6 +120,7 @@ npm install --prefix scripts/journeys
 | `node scripts/journeys/memories.mjs` | Timeline, search, and leaving or deleting a family |
 | `node scripts/journeys/book.mjs` | Stories and the book: writing, stopping halfway, refusals, limits, and PDFs in every language. Add `1` or `2` to run half |
 | `node scripts/journeys/language.mjs` | Two people in one family, each with their own question language |
+| `node scripts/journeys/feedback.mjs` | Tabs, the record button, both parents, asking to join and approving |
 | `node scripts/journeys/backup.mjs` | The backup, whole and with recordings missing |
 
 - Before the browser journeys, and after every code change, run `npm run build --prefix scripts/journeys`. A plain build without a `.env.local` fixes the sign-in page as "resting", and the journeys then stop. They print `ok` or `FAIL` a line and end with "all good". Pictures go to `private/journeys/`. Each takes about a minute.

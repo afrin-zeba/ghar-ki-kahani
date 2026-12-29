@@ -45,6 +45,8 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
   const [problem, setProblem] = useState("");
   const [kept, setKept] = useState(false);
   const orb = useRef<HTMLButtonElement>(null);
+  const setup = useRef<HTMLFieldSetElement>(null);
+  const [early, setEarly] = useState(false); // tapped before both answers were given
   const mic = useMic(LIMIT, (sound, length) => take(sound, length), (level) => (level === undefined ? orb.current?.style.removeProperty("--level") : orb.current?.style.setProperty("--level", level.toFixed(3))));
   const { state } = mic;
 
@@ -96,6 +98,20 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
 
   const speaker = family.people.find((p) => p.id === who && !p.deathYear);
   const ready = !!speaker && agreed;
+  // On a wide screen the button is always in view.
+  useEffect(() => {
+    if (ready && matchMedia("(max-width: 999px)").matches) orb.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [ready]);
+
+  const tap = () => {
+    if (state === "recording") return mic.stop();
+    setProblem("");
+    if (ready) return mic.record();
+    setEarly(true);
+    const missing = setup.current!.querySelector<HTMLElement>(speaker ? "[type=checkbox]" : "[type=radio]")!;
+    missing.focus({ preventScroll: true });
+    missing.closest("label")!.scrollIntoView({ block: "center" });
+  };
 
   const again = () => {
     if (unsaved && !confirm("Record again? This recording will be lost.")) return;
@@ -142,19 +158,21 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
           </section>
         ) : (
           <>
-            <fieldset disabled={state !== "idle"} className={styles.setup}>
+            <fieldset ref={setup} disabled={state !== "idle"} className={styles.setup}>
               <legend>Who is speaking?</legend>
+              {early && !speaker && <p role="alert" className={styles.early}>First choose who is speaking.</p>}
               <People people={family.people.filter((p) => !p.deathYear)} value={who} onChange={setWho} />
               <label className={styles.agree}>
                 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
                 Everyone being recorded has agreed to it.
               </label>
+              {early && speaker && !agreed && <p role="alert" className={styles.early}>First confirm that everyone has agreed.</p>}
               {real && <p className="muted">Kept privately for your family. Sent to Sarvam AI to be written down.</p>}
             </fieldset>
             <div className={styles.booth}>
-              <button ref={orb} type="button" className={styles.orb} data-live={state === "recording" || undefined} disabled={!ready || state === "asking"}
-                aria-label={state === "recording" ? "Stop recording" : "Start recording"} onClick={() => (state === "recording" ? mic.stop() : (setProblem(""), mic.record()))}><i /></button>
-              <p className={styles.time}>{state === "recording" ? clock(mic.seconds) : state === "asking" ? "Allow the microphone to begin" : ready ? `Tap when ${speaker.familyName} is ready` : !speaker ? "Choose who is speaking" : "Confirm that everyone has agreed"}</p>
+              <button ref={orb} type="button" className={styles.orb} data-live={state === "recording" || undefined} disabled={state === "asking"}
+                aria-label={state === "recording" ? "Stop recording" : "Start recording"} onClick={tap}><i /></button>
+              <p className={styles.time}>{state === "recording" ? clock(mic.seconds) : state === "asking" ? "Allow the microphone to begin" : "Tap to Record"}</p>
               {state === "recording" && mic.seconds >= LIMIT - 60 && <p role="status">Recording stops at 20 minutes.</p>}
               {(problem || mic.problem) && <p role="alert" className={styles.problem}>{problem || `${mic.problem} You can also choose an audio file below.`}</p>}
               {state === "idle" && (

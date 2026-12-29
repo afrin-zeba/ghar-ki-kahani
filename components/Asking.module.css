@@ -1,0 +1,6 @@
+.asking { display: grid; gap: 12px; padding: 24px clamp(18px, 3vw, 40px) 0; }
+.one { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 22px; background: var(--panel); border: 1px solid var(--amber); border-radius: 14px; overflow-wrap: anywhere; }
+.one > :first-child { flex: 1 1 260px; }
+.one h2 { font-family: inherit; font-size: 1.2rem; font-weight: 600; line-height: 1.35; }
+.ways { display: flex; flex-wrap: wrap; gap: 10px; }
+.error { color: #ffc9a3; }

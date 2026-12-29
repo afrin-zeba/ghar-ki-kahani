@@ -6,46 +6,13 @@ import { asSearch, embed, translate } from "@/lib/sarvam";
 import { best, names, toPassage, wordsOf, type Passage, type Row } from "@/lib/search";
 import { LANGUAGES, questions } from "@/lib/questions";
 import { linksFor, RELATIONS, type Relation } from "@/lib/relations";
+import { REFUSED, refusal, SIGN_IN, text, WENT_WRONG } from "@/lib/refusal";
 import { getUser, signInWorks, supabase } from "@/lib/supabase";
 
 export type Result = { error?: string; go?: string };
 
-const SIGN_IN = { error: "You have been signed out. Open the start page to sign in again." };
 const NOT_ALL_GONE = "Not everything is deleted yet. Press the button again to finish.";
-const WENT_WRONG = { error: "That did not work. Check your connection and try again." };
-const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const year = (value: unknown) => { const n = Number(value); return value && Number.isInteger(n) ? n : null; };
-
-/** The database checks every rule itself. These only turn its refusals into words. */
-const REFUSED: Record<string, string> = {
-  not_allowed: "This account cannot do that.",
-  full: "A family can have up to 100 people.",
-  expired: "This invite has expired. Ask your family for a new link.",
-  many_today: "Your family has added 20 recordings today, which is the most for one day. Save this one to your device and add it tomorrow.",
-  family_full: "Your family’s space for recordings is full. Delete a story you no longer need, or save this one to your device.",
-  app_full: "There is no room for new recordings right now. Save this one to your device and try again another day.",
-  last_member: "You are the only one here, so you cannot leave. You can delete the family.",
-  not_leader: "Only the person who joined first can do that.",
-  wrong_name: "That is not the family’s name. Check it and try again.",
-  not_yours: "Only the person who recorded or told this story can delete it.",
-  not_sender: "Only the person who sent this can delete it.",
-  many_messages: "Your family has sent 500 messages today, which is the most for one day. Try again tomorrow.",
-  many_notes: "Your family has sent 50 voice notes today, which is the most for one day. Write instead, or try again tomorrow.",
-  notes_full: "Your family’s space for voice notes is full. Delete an old one, then try again.",
-  notes_app_full: "There is no room for new voice notes right now. Write instead, or try again another day.",
-  many_searches: "Your family has searched 100 times today, which is the most for one day. Try again tomorrow.",
-  app_searches: "Search is resting until tomorrow, because so many families used it today.",
-  many_moments: "A story can have up to 20 moments.",
-  not_ready: "This story is still being written down. Try again when it is ready.",
-  no_more_tries: "This recording cannot be written down. You can still listen to it.",
-  audio_left: "The recording could not be deleted, so nothing was removed. Try again in a minute.",
-  taken: "Someone has already joined as that person. Choose another, or ask your family.",
-};
-const refusal = (e: { message: string }): Result => {
-  if (REFUSED[e.message]) return { error: REFUSED[e.message] };
-  console.error("database:", e.message);
-  return WENT_WRONG;
-};
 
 export async function sendCode(email: string): Promise<Result> {
   if (!signInWorks) return { error: "Sign-in is not available right now." };
@@ -71,6 +38,7 @@ export async function checkCode(email: string, code: string): Promise<Result> {
 export async function signOut(): Promise<void> {
   // This device only; their phone stays signed in.
   if (signInWorks) await (await supabase()).auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout"); // nothing loaded earlier may open again
 }
 
 export async function createFamily(name: string, language: string, me: string): Promise<Result> {
@@ -80,12 +48,12 @@ export async function createFamily(name: string, language: string, me: string): 
   return error ? refusal(error) : { go: `/start?f=${data}` };
 }
 
-export async function addPerson(familyId: string, person: { name: string; called: string; relation: string; of: string; also: boolean }): Promise<Result> {
+export async function addPerson(familyId: string, person: { name: string; called: string; relation: string; of: string; also: string[] }): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
   const family = await getFamily(familyId);
   const name = text(person.name, 60);
   if (!name || !RELATIONS.includes(person.relation as Relation) || !family.people.some((p) => p.id === person.of)) return { error: "Fill in their name and how they are related." };
-  const links = linksFor(family.relationships, person.relation as Relation, person.of, person.also === true);
+  const links = linksFor(family.relationships, person.relation as Relation, person.of, person.also);
   if (typeof links === "string") return { error: links };
   const { error } = await (await supabase()).rpc("add_person", { family: familyId, person_name: name, called: text(person.called, 60) || name, links });
   if (error) return refusal(error);
@@ -127,7 +95,9 @@ export async function inviteLink(familyId: string): Promise<Result & { path?: st
 export async function stopInvites(familyId: string): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
   const { error } = await (await supabase()).rpc("stop_invites", { family: familyId });
-  return error ? refusal(error) : {};
+  if (error) return refusal(error);
+  revalidatePath("/", "layout"); // those waiting are gone too
+  return {};
 }
 
 export async function removeMember(familyId: string, person: string): Promise<Result> {
@@ -141,7 +111,9 @@ export async function removeMember(familyId: string, person: string): Promise<Re
 export async function leaveFamily(familyId: string): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
   const { error } = await (await supabase()).rpc("leave_family", { family: familyId });
-  return error ? refusal(error) : { go: "/start" };
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return { go: "/start" };
 }
 
 /** The database names the audio that is left, 500 at a time, and deletes the rest once there is none. */
@@ -153,7 +125,7 @@ export async function deleteFamily(familyId: string, typed: string): Promise<Res
     const { data, error } = await db.rpc("delete_family", { family: familyId, typed: text(typed, 40) });
     if (error) return refusal(error);
     const left = data as { bucket: string; name: string }[];
-    if (!left.length) return { go: "/start" };
+    if (!left.length) { revalidatePath("/", "layout"); return { go: "/start" }; }
     for (const bucket of ["stories", "notes"]) {
       const names = left.filter((f) => f.bucket === bucket).map((f) => f.name);
       const { error: kept } = names.length ? await db.storage.from(bucket).remove(names) : { error: null };
@@ -163,15 +135,49 @@ export async function deleteFamily(familyId: string, typed: string): Promise<Res
   return { error: NOT_ALL_GONE };
 }
 
-export async function joinFamily(token: string, person: string, language: string): Promise<Result> {
+/** Files a request: someone already in the tree by id, or someone new. They are in only once the family says yes. */
+export async function askToJoin(token: string, who: string | { name: string; called: string; relation: string; of: string; also: string[] }, language: string): Promise<Result> {
   if (!(await getUser())) return SIGN_IN;
   const db = await supabase();
-  const { data, error } = await db.rpc("accept_invite", { link: token, person });
+  const ask: { person: string | null; added: object | null } = { person: null, added: null };
+  if (typeof who === "string") ask.person = who;
+  else {
+    const name = text(who.name, 60);
+    if (!name || !RELATIONS.includes(who.relation as Relation)) return { error: "Fill in your name and how you are related." };
+    const { data: invite, error } = await db.rpc("read_invite", { link: token });
+    if (error) return refusal(error);
+    if (!invite) return { error: REFUSED.expired };
+    if (typeof linksFor(invite.ties, who.relation as Relation, who.of, who.also) === "string")
+      return { error: who.relation === "brother or sister" ? "Their parents are not in the tree yet, so it cannot show this. Choose another relation or person." : "They already have two parents in the tree. Choose another relation or person." };
+    ask.added = { name, called: text(who.called, 60) || name, relation: who.relation, of: who.of, also: who.also.filter((id) => invite.people.some((p: { id: string }) => p.id === id)) };
+  }
+  const { error } = await db.rpc("ask_to_join", { link: token, ...ask, chosen: Object.hasOwn(LANGUAGES, language) ? language : null });
+  if (error?.code === "23503") return { error: "That person is no longer in the tree. Open the link again." };
   if (error) return refusal(error);
-  // They have joined, even if this fails. They can choose again under "Manage family".
-  const chosen = Object.hasOwn(LANGUAGES, language) && (await db.rpc("set_language", { family: data, chosen: language }));
-  if (chosen && chosen.error) console.error("language while joining:", chosen.error.message);
-  return { go: `/f/${data}` };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function answerRequest(familyId: string, account: string, yes: boolean): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const family = await getFamily(familyId);
+  const asked = family.asking?.find((a) => a.account === account);
+  if (!asked) return { error: REFUSED.gone };
+  // Worked out now: the tree may have changed since they asked.
+  const links = yes && asked.relation ? linksFor(family.relationships, asked.relation as Relation, asked.of!, asked.also) : [];
+  if (typeof links === "string") return { error: `${asked.called} no longer fits there. ${links}` };
+  const { error } = await (await supabase()).rpc("answer_request", { family: familyId, account, yes: yes === true, links });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function addParent(familyId: string, child: string, parent: string): Promise<Result> {
+  if (!(await getUser())) return SIGN_IN;
+  const { error } = await (await supabase()).rpc("add_parent", { family: familyId, child, parent });
+  if (error) return refusal(error);
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function setLanguage(familyId: string, language: string): Promise<Result> {
@@ -199,14 +205,6 @@ export async function swapQuestion(familyId: string, question: string): Promise<
   if (!(await getUser())) return SIGN_IN;
   if (!questions.some((q) => q.id === question)) return WENT_WRONG;
   const { error } = await (await supabase()).rpc("swap_question", { family: familyId, question });
-  if (error) return refusal(error);
-  revalidatePath("/", "layout");
-  return {};
-}
-
-export async function sendMessage(familyId: string, id: string, words: string): Promise<Result> {
-  if (!(await getUser())) return SIGN_IN;
-  const { error } = await (await supabase()).rpc("send_message", { family: familyId, message: id, words: text(words, 2000) });
   if (error) return refusal(error);
   revalidatePath("/", "layout");
   return {};

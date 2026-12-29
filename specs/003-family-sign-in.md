@@ -42,7 +42,7 @@ Existing screens keep their look. These are the changes:
 | Start, family | Also asks the person's own name, so the tree begins with them |
 | Start, people | "They are my grandmother" does not say whose mother. It becomes **"They are the [mother] of [Papa]"**, choosing anyone already in the tree. A second field asks what everyone calls them, such as "Dadi" |
 | Start, invite | Copies a real link |
-| Join | Email and code first, then "Which one are you?" Someone who is not listed is told to ask the person who invited them |
+| Join | Email and code first, then "Which one are you?" Someone who is not listed is told to ask the person who invited them. *(Replaced by 011: they add themself, and the family approves everyone who joins.)* |
 | Person | An Edit button: name, what everyone calls them (their name, if left empty), birth year, year they passed. Remove, if they have not joined |
 | Family | "Add a person" beside "Invite family", and Sign out |
 | Record and chat, real family | Say plainly that nothing is saved there yet |

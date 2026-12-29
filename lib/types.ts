@@ -89,6 +89,9 @@ export type Message = {
   notice?: boolean; // something happened, rather than someone spoke
 };
 
+/** Someone who opened an invite link. With a relation, they are not in the tree yet. */
+export type Asking = { account: string; email: string; at: string; person?: string; called: string; relation?: string; of?: string; also: string[] };
+
 export type Family = {
   id: string;
   name: string;
@@ -97,6 +100,7 @@ export type Family = {
   working?: string; // the recordings still being written down or made searchable, and stories still being written
   deleting?: boolean; // someone began deleting it and has not finished
   joined?: string[]; // people with an account, whoever joined first at the front. Missing on the sample family, which cannot be changed
+  asking?: Asking[]; // waiting for a yes, whoever asked first at the front
   people: Person[];
   relationships: Relationship[];
   stories: Story[];

@@ -4,6 +4,7 @@ import { Disc } from "@/components/Disc";
 import { OpenBook } from "@/components/Book";
 import { EditPerson } from "@/components/EditPerson";
 import { StoryRow } from "@/components/StoryRow";
+import { secondParents } from "@/lib/relations";
 import { getFamily, openStories } from "@/lib/family";
 import styles from "./page.module.css";
 
@@ -27,7 +28,7 @@ export default async function PersonPage({ params }: { params: Promise<{ familyI
           </div>
         </header>
         <OpenBook family={family} person={person} />
-        {family.joined && <EditPerson familyId={family.id} person={person} joined={family.joined.includes(person.id)} />}
+        {family.joined && <EditPerson familyId={family.id} person={person} joined={family.joined.includes(person.id)} parents={secondParents(family.relationships, person.id).map((id) => family.people.find((p) => p.id === id)!)} />}
         {stories.length ? (
           <ul className={styles.stories}>{stories.map((s) => <StoryRow key={s.id} family={family} story={s} onPersonPage />)}</ul>
         ) : (

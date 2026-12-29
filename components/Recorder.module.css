@@ -4,7 +4,7 @@
 .inner h1 { margin-bottom: 14px; font-size: clamp(3rem, 8vw, 5rem); line-height: 0.98; }
 .asked { font-family: var(--read); font-size: 1.3rem; line-height: 1.45; }
 .language { max-width: 260px; margin-top: 18px; }
-.setup legend { margin-bottom: 18px; font-weight: 600; }
+.setup legend { margin-bottom: 18px; font-size: 1.75rem; line-height: 1.2; font-weight: 600; }
 .agree { display: flex; align-items: center; gap: 14px; min-height: 48px; margin-top: 26px; cursor: pointer; }
 .agree input { flex: none; width: 26px; height: 26px; accent-color: var(--amber); }
 .booth { display: grid; justify-items: center; gap: 14px; text-align: center; }
@@ -24,4 +24,9 @@
 .result h2 { font-size: 2.8rem; }
 .result audio { width: 100%; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
-.early { margin-top: 14px; color: #ffc9a3; }
+.early { margin: 0 0 14px; color: #ffc9a3; }
+@media (min-width: 1000px) {
+  .inner { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 48px; max-width: 1120px; }
+  .inner > header, .setup, .result { grid-column: 1; }
+  .booth { position: sticky; top: max(20px, calc(50dvh - 230px)); grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+}

@@ -353,31 +353,5 @@ export const sampleStories: Story[] = [
         "segment": 0
       }
     ]
-  },
-  {
-    "id": "dukaan",
-    "questionId": "salary",
-    "speakerId": "gopal",
-    "title": "New recording from Nana",
-    "summary": "",
-    "status": "processing",
-    "language": "",
-    "audio": "",
-    "durationSeconds": 0,
-    "segments": [],
-    "events": []
-  },
-  {
-    "id": "school",
-    "questionId": "hostel",
-    "speakerId": "sarla",
-    "title": "Recording from Nani",
-    "summary": "",
-    "status": "failed",
-    "language": "",
-    "audio": "",
-    "durationSeconds": 0,
-    "segments": [],
-    "events": []
   }
 ];
