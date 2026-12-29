@@ -60,7 +60,7 @@ uploading -> uploaded -> transcribing -> translating -> ready
 ```
 
 1. The database checks the limits and creates the story. The browser then uploads straight to private storage.
-2. An open page asks the server for the next step every 5 seconds. The next one starts at once when a step finishes early. **Each step makes one kind of Sarvam call, saves the result, and ends,** because Netlify stops a request after 30 seconds.
+2. An open page asks the server for the next step every 5 seconds, and a recording that Sarvam is still working on is looked at every 15 seconds however many pages are open (013). The next one starts at once when a step finishes early. **Each step makes one kind of Sarvam call, saves the result, and ends,** because Netlify stops a request after 30 seconds.
 3. Transcribing: the Sarvam job number is saved before the job starts, so a crash never pays for it twice. The family's names are sent along, so they are spelled right.
 4. Translating: one group of paragraphs per step, each saved as it arrives. English stories skip this. Last comes the title, summary and events.
 5. A step is claimed in the database for 60 seconds, so two open phones never do the same work twice.

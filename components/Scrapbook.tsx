@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { pages, read } from "@/lib/chapters";
 import type { Family, Question, Story } from "@/lib/types";
 import { Overlay } from "./Overlay";
+import { StoryLink } from "./StoryLink";
 import styles from "./Scrapbook.module.css";
 
 /**
@@ -36,7 +36,7 @@ export function Scrapbook({ family, question, story, onClose, listenHref }: { fa
       <p className={styles.sign}>{teller.familyName}</p>
       <p>{story.language === "English" ? "Told in English." : `Told in ${story.language}, translated to English.`}</p>
       {family.joined && <p>Written from the recording, with help from Sarvam AI.</p>}
-      <Link href={listenHref} scroll={false} replace className={styles.listen}>Hear {teller.familyName}&rsquo;s own voice</Link>
+      <StoryLink href={listenHref} replace className={styles.listen}>Hear {teller.familyName}&rsquo;s own voice</StoryLink>
     </div>,
   ];
   // Every leaf has two sides, so the back cover must land on an even count.

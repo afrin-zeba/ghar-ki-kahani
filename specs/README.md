@@ -13,9 +13,10 @@
 | 007 | [Timeline, search and leaving](007-timeline-and-search.md) | Built 28 Dec 2026. Look approved, live database ready. Waiting for a live try |
 | 008 | [Year-end book](008-story-book.md) | Built 28 Dec 2026. Look approved, live database ready. Waiting for a live try |
 | 009 | [Each person's question language](009-choose-your-language.md) | Built 28 Dec 2026. Live database ready. Waiting for a live try |
-| 010 | [Told as a story](010-readable-stories.md) | First version built 28 Dec 2026, live database ready. Second version, with scenes and build-up, built the same day. Live database ready. Waiting for the owner to read real stories |
-| 011 | [Fixes from the first feedback](011-first-feedback.md) | Built 29 Dec 2026. Live database ready, privacy test passed. **Merge soon: until then nobody can join by link.** Waiting for the owner to look at the screens, and for a live try |
-| 012 | [App bugs: dropdown arrow, chat and question lag](012-app-bugs.md) | Built 29 Dec 2026. Waiting for a try on the live site |
+| 010 | [Told as a story](010-readable-stories.md) | First version built 28 Dec 2026, live database ready. Second version, with scenes and build-up, built the same day. Live database ready. Waiting for the owner to read real stories. **Third version (background voices, filler words): built 29 Dec 2026. Run `cleaner.sql` after merging, not before** |
+| 011 | [Fixes from the first feedback](011-first-feedback.md) | Built 29 Dec 2026. Merged and live. A wider Record page is built but not merged. Waiting for the owner to try it live |
+| 012 | [App bugs: dropdown arrow, chat and question lag](012-app-bugs.md) | First round merged and live, 29 Dec 2026. Second round (sign out, chat, taps that wait) and third round (removing someone who has joined) built the same day, waiting to be merged and tried live |
+| 013 | [Try it without signing in](013-try-without-signing-in.md) | Built, 29 Dec 2026: a private try-out family for a day, with one recording and a little of each feature. Tested with pretend services. Waiting for `guests.sql`, merging, and a try on the live site |
 
 Shared context: [product.md](product.md), [architecture.md](architecture.md)
 

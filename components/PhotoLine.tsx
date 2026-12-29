@@ -110,6 +110,7 @@ export function PhotoLine({ family, asList }: { family: Family; asList: boolean 
       move.current.go(i);
       opening = i;
       setLeaving(true);
+      router.prefetch(href, { kind: "full" }); // loads while the picture comes closer
       setTimeout(() => router.push(href), 820);
     };
 

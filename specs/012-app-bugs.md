@@ -2,7 +2,7 @@
 
 **Purpose:** Moves the dropdown arrow in from the edge, and makes sending a message and changing the question feel immediate.
 
-**Status: approved and built 29 Dec 2026.** Not committed. Waiting for a try on the live site, on a laptop and a phone. No database change is needed.
+**Status: approved and built 29 Dec 2026.** Merged and live the same day. The owner finds chat still slow there: see the second round at the end. No database change is needed.
 
 ## What was reported, and what was found
 
@@ -100,3 +100,133 @@ The sign-in check was not slowed down in the second measurement, and was in the 
 ## Left out
 
 Instant delivery through a permanent connection, which would need the browser to talk to Supabase directly. "Seen" and "typing" signs. Deleting a message, which has the same short wait but was not reported.
+
+# Second round: sign out, chat, and taps that wait
+
+**Status: approved and built 29 Dec 2026.** Not committed. Waiting for the owner's answers below and a try on the live site. No SQL.
+
+The owner's fourth point, background voices and filler words in a story, is the third version in [010](010-readable-stories.md). It changes how stories are written and needs SQL, so it can wait without holding these up.
+
+## What was reported, and what was found
+
+| # | Report | Cause |
+|---|---|---|
+| B1 | "Sign out" is only on the Family page | It was only put there |
+| B2 | A chat message still takes long to send | The first round is live. It removed the wait for the page, not the trip to the server: our server checks who is signed in twice, then asks the database to save. How long each part takes on the live site is **not known yet** |
+| B3 | Closing the scrapbook takes 4 to 5 seconds | Close only removes `?read=…` from the address, but asks the server for the whole page again and waits for it. Nothing shows that the tap was noticed |
+
+**Other taps that wait for no reason, found while looking:** "Read in English", "Listen", closing the record player, and moving between the player and the scrapbook. The story is already on the page in every case.
+
+**Taps that do need the server:** opening a question, a person, the timeline, search or a book. They show the outline at once, then wait. Coming back to one seen a moment ago waits again.
+
+**Live site, 29 Dec 2026, from the owner's computer:** public pages take 0.6 to 1.2 seconds to begin, once 2.1. That is the floor for anything that asks the server, before a family's own data is loaded.
+
+## Owner decisions
+
+Approving accepts these four.
+
+1. **"Sign out" sits at the top right of every page,** as a small link, and scrolls away with the page. In chat it stays, because chat opens at its newest message. It is not in the bottom menu, which is full on a phone.
+2. **It asks once before signing out,** because coming back needs a new code by email.
+3. **"Sending" shows only if a message has not been saved after 2 seconds.** Until then it looks sent, as in other chat apps. "Not sent" shows as now. This replaces the first round's rule that "Sending" is never hidden early.
+4. **A page seen in the last 5 minutes opens again at once,** as the tabs do. It may miss what someone else added in those minutes. Whatever you change yourself always shows.
+
+## What the owner does
+
+1. **Netlify, Functions, Region:** says which region is chosen. The database is in Mumbai. If the site runs far from it, every question to the database crosses the world, and no code change removes that.
+2. **Supabase, JWT signing keys:** says whether the current key is ECC (ES256) or the legacy secret.
+3. **After the merge:** signs in on the live site in Claude's browser, in a test family, so the times can be measured there.
+
+## What people will see
+
+| Where | Change |
+|---|---|
+| Every family page, the welcome page and the start pages, when signed in | "Sign out" at the top right. It says "Signing out…" once confirmed |
+| Family page | The old "Sign out" goes |
+| Chat, top right | "2 people" moves under the family's name to make room |
+| Scrapbook and record player | Open, close and switch at once |
+| Opening a question from the line | The page loads while the picture's 0.8 second animation plays, not after it |
+
+## Rules
+
+- Signed-out visitors see no "Sign out". Someone signed in sees it in the sample family too, because it is on every page.
+- While a recording is running or unsaved, the Record page first asks its own question, that the recording will be lost.
+- After signing out, nothing of the family stays in the browser's kept pages.
+- The browser's Back button still closes an opened scrapbook or player, and a shared link to a story still opens it.
+- Another person's message still arrives by asking every 2 seconds in a lively chat, then loading the page.
+
+## How it is built
+
+No new dependency.
+
+- **Opening and closing:** `window.history.pushState` and `replaceState`, which Next.js supports for this, in a small `components/StoryLink.tsx`. The question page loads itself again after 50 minutes, because links to audio last an hour. The links stay real links, so opening in a new tab works.
+- **Sign out:** one small component, `components/SignOut.tsx`, in the root layout. So `/join` is now made for each visit instead of being stored. It uses the existing `signOut` action.
+- **Chat:** `app/f/[familyId]/say/route.ts` stops asking who is signed in, because the database function checks it anyway, and `proxy.ts` skips this one address. That leaves one question to the database, which checks and saves.
+- **Chat page:** asks for messages at the same time as the family, not after it. This is what the other person waits for. It also closes most of a gap in which a story could become ready, count as seen, and not be shown. That probably explains the one unexplained failure of the first round.
+- **Pages kept:** `staleTimes.dynamic` of 300 seconds in a new `next.config.ts`. It is marked experimental by Next.js. Every change already clears kept pages (011).
+- **Opening from the line:** `components/PhotoLine.tsx` starts loading when tapped.
+- **Measuring:** the chat route reports how long the save took, in milliseconds, in a `Server-Timing` header. It holds no names or words.
+
+**If the live times show the distance is the cause,** moving the site or the database closer is a separate decision, with its own costs. It is not part of this.
+
+## Acceptance criteria
+
+- [ ] B1. "Sign out" is on every page listed above at 375px and 1280px, covers nothing, and works by keyboard
+- [ ] B2. Cancel keeps the person signed in. Confirming ends on the welcome page, and Back shows no family page
+- [ ] B3. With a 0.7 second delay on the server, the scrapbook and player open, close and switch within 0.1 seconds, and ask the server for nothing
+- [ ] B4. Back closes an opened story. A link to a story opens it, also in a new tab
+- [ ] B5. A page seen within 5 minutes opens within 0.1 seconds with the same delay, and shows a change made meanwhile by the same person
+- [ ] B6. A quick message never shows "Sending". A slow one does after 2 seconds. A failed one says "Not sent", and Try again sends it once
+- [ ] B7. Signed out, from another family or from another site, nothing can be sent. The privacy test still passes
+- [ ] B8. On the live site, the times for sending a message, for the other person seeing it, and for closing a story are written here
+- [ ] B9. It works on the live site, on a laptop and a phone
+
+## Checked in the second round
+
+On 29 Dec 2026, in Chrome with pretend services. Boxes stay empty until they work on the live site.
+
+- **B1:** 13 pages at 375, 900 and 1280px, also while someone waits to join. Nothing is covered. By keyboard: not tried.
+- **B2:** Cancel stays. Signing out ends on the welcome page, and Back shows nothing of the family.
+- **B3, B4:** with the 0.7 second delay, opening, switching and closing took 18 to 78 milliseconds and asked the server for nothing. Back closes a story. A new tab was not tried.
+- **B5:** a person's page opened again at once.
+- **B6, B7:** pass. The privacy test has 126 lines, all PASS.
+- All the older journeys pass.
+
+**Not checked:** B8 and B9, so how long chat takes on the live site is still not known. Also Safari, real phones, signing out with an unsaved recording, and sending just as a session expires.
+
+## Left out
+
+Loading every question and person ahead of time, which would cost Netlify credits on every visit. Keeping family pages on Netlify's servers, because they are private. Instant delivery through a permanent connection.
+
+---
+
+# Third round: removing someone who has joined
+
+**Status: asked for and built 29 Dec 2026.** Not committed. No SQL.
+
+## What was reported, and what was found
+
+On the "Who is in the family?" page (Add a person), one person had no "Remove", and their row was thinner.
+
+- **No "Remove":** on purpose until now. The page hid it for everyone who has joined (003). Their access could only be ended under "Manage family" on the Family page, and nothing here said so.
+- **Thin row:** the button gave the row its height, so a row without one shrank.
+
+## What people will see
+
+- Whoever joined first sees "Remove" beside everyone except themself. For someone who has joined it asks first: they can no longer open anything, and every invite link stops working.
+- Their access ends first, then their card leaves the tree. **If they told a story or wrote in the chat, the card stays,** so nothing of the family's is lost, and the page says why.
+- Everyone else sees "Joined" beside a person who has joined, not a button. They still cannot put anyone out (007).
+- Every row has the same height.
+
+## How it is built
+
+`components/Start.tsx` uses the two existing actions, `removeMember` and then `removePerson`. The database already checks who may. `components/Start.module.css` gives the row its height. "Edit" on a person's page and "Manage family" stay as they are.
+
+## Acceptance criteria
+
+- [ ] C1. Whoever joined first removes someone who joined through the link: the card is gone, and that person can open nothing
+- [ ] C2. Cancel changes nothing
+- [ ] C3. Someone with a story or a message loses access and keeps their card, and the page says why
+- [ ] C4. Another member sees "Joined" and no button
+- [ ] C5. All rows are equally high at 375px and 1280px
+
+**Checked 29 Dec 2026:** C1 to C5 pass in `scripts/journeys/families.mjs`, in Chrome with pretend services. C3 was tried with a chat message, not with a story. Boxes stay empty until they work on the live site.

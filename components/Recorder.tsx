@@ -47,7 +47,8 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
   const orb = useRef<HTMLButtonElement>(null);
   const setup = useRef<HTMLFieldSetElement>(null);
   const [early, setEarly] = useState(false); // tapped before both answers were given
-  const mic = useMic(LIMIT, (sound, length) => take(sound, length), (level) => (level === undefined ? orb.current?.style.removeProperty("--level") : orb.current?.style.setProperty("--level", level.toFixed(3))));
+  const limit = family.trial ? 300 : LIMIT, minutes = `${limit / 60} minutes`;
+  const mic = useMic(limit, (sound, length) => take(sound, length), (level) => (level === undefined ? orb.current?.style.removeProperty("--level") : orb.current?.style.setProperty("--level", level.toFixed(3))));
   const { state } = mic;
 
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip); }, [clip]);
@@ -58,7 +59,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
     if (!unsaved) return;
     const close = (e: BeforeUnloadEvent) => e.preventDefault();
     const follow = (e: MouseEvent) => {
-      const link = (e.target as Element).closest("a[href]");
+      const link = (e.target as Element).closest("a[href], [data-leave]");
       if (link && !link.hasAttribute("download") && !confirm("Leave without saving this recording? It will be lost.")) { e.preventDefault(); e.stopPropagation(); }
     };
     addEventListener("beforeunload", close);
@@ -69,7 +70,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
   const take = (blob: Blob, length?: number) => {
     setProblem("");
     if (real && blob.size > LARGEST) return setProblem("This file is larger than 25 MB. Choose a shorter recording.");
-    if (real && length && length > LIMIT + 30) return setProblem("This recording is longer than 20 minutes. Choose a shorter one.");
+    if (real && length && length > (family.trial ? limit : limit + 30)) return setProblem(`This recording is longer than ${minutes}. Choose a shorter one.`);
     if (length) setSeconds(Math.max(1, Math.min(LIMIT, Math.round(length))));
     else setSeconds(Math.max(1, Math.min(LIMIT, Math.round(blob.size / 2000)))); // length unknown: guess from the size of a voice note
     setAudio(blob);
@@ -118,6 +119,15 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
     place.current = undefined; setFailed(""); setClip(""); setKept(false); setSeconds(0);
   };
 
+  if (family.trial?.recorded && !clip) {
+    return (
+      <main className="page">
+        <h1>You have made your recording</h1>
+        <p style={{ margin: "14px 0 24px" }}>Trying it out includes one. Sign in with your email to start your own family and record more.</p>
+        <Link className="btn" href="/start">Sign in to record more</Link>
+      </main>
+    );
+  }
   if (!family.people.length) {
     return (
       <main className="page">
@@ -153,7 +163,7 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
                 ? <Link className="btn" href={real ? `/f/${family.id}/q/${question!.id}` : `/f/${family.id}`}>{real ? "See the story" : "Back to the stories"}</Link>
                 : <button type="button" className="btn" disabled={sent !== undefined} onClick={add}>{failed ? "Try again" : "Add to the family"}</button>}
               {failed && <a className="btn quiet" href={clip} download={`${speaker?.familyName ?? "story"}${ending(audio!.type)}`}>Save to this device</a>}
-              <button type="button" className="btn quiet" disabled={sent !== undefined} onClick={again}>Record again</button>
+              {!(kept && family.trial) && <button type="button" className="btn quiet" disabled={sent !== undefined} onClick={again}>Record again</button>}
             </div>
           </section>
         ) : (
@@ -167,13 +177,13 @@ export function Recorder({ family, questionId, startWith }: { family: Family; qu
                 Everyone being recorded has agreed to it.
               </label>
               {early && speaker && !agreed && <p role="alert" className={styles.early}>First confirm that everyone has agreed.</p>}
-              {real && <p className="muted">Kept privately for your family. Sent to Sarvam AI to be written down.</p>}
+              {real && <p className="muted">Kept privately for your family. Sent to Sarvam AI to be written down.{family.trial && ` Trying it out includes one recording, up to ${minutes} long.`}</p>}
             </fieldset>
             <div className={styles.booth}>
               <button ref={orb} type="button" className={styles.orb} data-live={state === "recording" || undefined} disabled={state === "asking"}
                 aria-label={state === "recording" ? "Stop recording" : "Start recording"} onClick={tap}><i /></button>
               <p className={styles.time}>{state === "recording" ? clock(mic.seconds) : state === "asking" ? "Allow the microphone to begin" : "Tap to Record"}</p>
-              {state === "recording" && mic.seconds >= LIMIT - 60 && <p role="status">Recording stops at 20 minutes.</p>}
+              {state === "recording" && mic.seconds >= limit - 60 && <p role="status">Recording stops at {minutes}.</p>}
               {(problem || mic.problem) && <p role="alert" className={styles.problem}>{problem || `${mic.problem} You can also choose an audio file below.`}</p>}
               {state === "idle" && (
                 <label className={styles.file} data-off={!ready || undefined}>

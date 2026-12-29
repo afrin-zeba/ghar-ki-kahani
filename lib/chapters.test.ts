@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checked, inOrder, pages, reading, retold } from "./chapters.ts";
+import { checked, inOrder, pages, reading, retold, strays, withoutFillers } from "./chapters.ts";
 
 const spoken = "So, so my first salary, it was, it was 900 rupees. In Lucknow. I bought a saree for Maa, green, and seven days she scolded me.";
 const story = [spoken, "Neha", "And what did she say?"];
@@ -78,4 +78,24 @@ test("pages lose nothing, hold little enough to fit, and keep short paragraphs t
   assert.ok(out.every((page) => page.reduce((sum, p) => sum + p.text.length, 0) <= 12 * 31 + 5));
   assert.equal(out.flat().filter((p) => p.by).length, 1);
   assert.equal(pages([{ text: "Yes." }, { text: "No." }]).length, 1);
+});
+
+test("fillers go, and questions, doubts and names stay", () => {
+  const cut = (text: string, left: string) => assert.equal(withoutFillers(text), left);
+  cut("What do you call it? She bought a green saree.", "She bought a green saree.");
+  cut("What do you call it, she bought a green saree.", "She bought a green saree.");
+  cut("It was, what do you call it, 120 rupees. I mean, I gave it all to my mother.", "It was 120 rupees. I gave it all to my mother.");
+  cut("Um, you know, he left, um.", "He left.");
+  cut("What is that called?", "");
+  for (const same of ["What do you call it in Tamil? I think it was adhirasam.", "You know my brother.", "I mean it.", "Maybe, I think, it was 1968.", "'What do you call it?' he asked."]) cut(same, same);
+});
+
+test("a voice that hardly spoke is not in the story, unless it is named or the teller's", () => {
+  const said = [["b", "Amma."], ["a", "It rained."], ["b", "Hello."], ["a", "We ran."]].map(([voice, textEn], n) => ({ start: n, end: n, text: "", textEn, voice, personId: voice === "a" ? "dadi" : undefined as string | undefined, by: voice === "b" ? "Another voice" : undefined }));
+  assert.deepEqual(strays(said), [true, false, true, false]);
+  assert.deepEqual(reading(said, []).map((p) => p.text), ["It rained.", "We ran."]);
+  assert.deepEqual(reading(said, [{ n: 0, upto: 3, text: "It rained.\n\nWe ran." }]), [{ text: "It rained.", by: undefined }, { text: "We ran.", by: undefined }]);
+  assert.deepEqual(reading(said, [{ n: 0, upto: 0, text: "Amma." }]).map((p) => p.text), ["It rained.", "We ran."]);
+  assert.deepEqual(strays(said.map((s) => ({ ...s, personId: s.personId ?? "bhai" }))), [false, false, false, false]);
+  assert.deepEqual(strays([{ voice: "a", personId: "dadi", textEn: "Hi" }, { voice: "b", textEn: "one two three four five six seven eight nine ten" }]), [false, false]);
 });

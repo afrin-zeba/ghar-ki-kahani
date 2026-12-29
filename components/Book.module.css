@@ -1,6 +1,6 @@
 .missing { margin: 0 0 30px; }
 
-.page { min-height: 100dvh; padding: 28px clamp(10px, 3vw, 40px) 130px; }
+.page { min-height: var(--screen); padding: 28px clamp(10px, 3vw, 40px) 130px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; max-width: 780px; margin: 0 auto 26px; padding: 0 8px; }
 .bar > p { flex-basis: 100%; }
 .bar > h2 { flex-basis: 100%; margin-top: 40px; font-size: 2.2rem; }

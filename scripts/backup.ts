@@ -15,6 +15,7 @@ const ORDER: Record<string, string[]> = {
   families: ["id"], people: ["id"], relationships: ["family_id", "from_id", "to_id"], members: ["family_id", "user_id"], invites: ["token"],
   stories: ["id"], segments: ["story_id", "n"], events: ["story_id", "n"], usage: ["day", "family_id"], questions: ["family_id", "week", "question_id"], messages: ["family_id", "id"], chapters: ["story_id"], chapter_lines: ["story_id", "n"],
 };
+const trials = new Set<string>(); // guests' families, deleted after a day
 const sounds: [folder: string, path: string, id: string][] = [];
 for (const [table, by] of Object.entries(ORDER)) {
   const rows: any[] = [];
@@ -27,6 +28,8 @@ for (const [table, by] of Object.entries(ORDER)) {
     if (rows.length >= count!) break;
     if (!data.length) throw new Error(`${table}: got ${rows.length} of ${count} rows`);
   }
+  if (table === "families") for (const f of rows) if (f.ends_at) trials.add(f.id);
+  rows.splice(0, rows.length, ...rows.filter((r) => !trials.has(r.family_id ?? r.id)));
   keep(table, rows);
   if (table === "stories") sounds.push(...rows.filter((s) => s.status !== "uploading").map((s) => ["stories", `${s.family_id}/${s.id}`, s.id] as [string, string, string]));
   if (table === "messages") sounds.push(...rows.filter((m) => m.bytes && m.arrived).map((m) => ["notes", `${m.family_id}/${m.id}`, m.id] as [string, string, string]));
@@ -36,7 +39,7 @@ const users: unknown[] = [];
 for (let page = 1; ; page++) {
   const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
   if (error) throw new Error(`accounts: ${error.message}`);
-  users.push(...data.users.map((u) => ({ id: u.id, email: u.email })));
+  users.push(...data.users.filter((u) => !u.is_anonymous).map((u) => ({ id: u.id, email: u.email })));
   if (data.users.length < 1000) break;
 }
 keep("accounts", users);

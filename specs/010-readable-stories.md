@@ -2,7 +2,7 @@
 
 **Purpose:** Turns a recording into a story that draws the reader in: the scene is set, it builds up, and nothing is made up.
 
-**Status: second version approved and built on 28 Dec 2026.** `retold.sql` was run on the live database the same day. Waiting for the owner to read real stories. The first version read cold and mechanical. A draft that added lines of feeling was turned down: too heavy, and nobody can know if those feelings are true.
+**Status: second version approved and built on 28 Dec 2026.** `retold.sql` was run on the live database the same day. Waiting for the owner to read real stories. **A third version, without background voices and filler words, is built: see the end.** The first version read cold and mechanical. A draft that added lines of feeling was turned down: too heavy, and nobody can know if those feelings are true.
 
 A made-up memory, as Sarvam told it in a trial. Three small phrases it had added are cut here:
 
@@ -61,7 +61,7 @@ Approving the spec accepts these four.
 **Working**
 - A recording can be opened as soon as it is ready. Until its story arrives, usually seconds later, it shows the translated words.
 - A long recording is written in parts of up to 12 spoken paragraphs, each saved as it arrives. Only the first part sets the scene.
-- Only the teller's words are rewritten. Another person's stay as they are, under their name.
+- Only the teller's words are rewritten. Another person's stay as they are, under their name. *(The third version below leaves out stray voices.)*
 - The daily limits stay: 40 stories a family and 150 for the whole app. The rest wait until tomorrow.
 
 **Not changed:** the transcript, the translation, the summary, search, the timeline and titles.
@@ -112,3 +112,97 @@ New:
 ## Left out
 
 Added feelings, correcting the written story by hand, rewriting in the original language, choosing a style, music, pictures made for a story, and a follow-up question while recording.
+
+# Third version: background voices and filler words
+
+**Purpose:** Keeps stray background voices and filler words out of the written story, without losing anything that was really told.
+
+**Status: approved and built 29 Dec 2026.** Not committed. Waiting to be merged, then for `cleaner.sql`, then for the owner to read real stories.
+
+### The problem
+
+In a real story, one stray word from the background became its own line, "Another voice: …", in large letters on the first page. A filler, "What do you call it?", was printed as if it were part of the story.
+
+| What went wrong | Why |
+|---|---|
+| A stray voice is in the story | Every voice Sarvam hears is kept, however little it says (004, and the rules above). It also cuts the teller's words in two, so each part is told separately and reads worse |
+| Fillers are in the story | Only the last-resort tidying is told to remove them, and "what do you call it" is not in its list. Nothing checks for them. If Sarvam's replies are refused five times and the tidying fails too, the raw translation is shown |
+| The stray word may never have been said | We send Sarvam the family's names so that it spells them well. It might hear a name in a noise. **Not proven;** tested below |
+
+### Owner decisions
+
+Approving accepts these four.
+
+1. **A voice that says fewer than 10 words in the whole recording, and that nobody has named, is left out of the scrapbook and the book.** A short real remark is left out too, until someone names the speaker in "Correct". Then it comes back.
+2. **Listen keeps everything,** as it was heard, stray voices and fillers included. Nothing is deleted.
+3. **Words of doubt are not fillers.** "I think", "maybe" and "I don't remember" stay, as above.
+4. **Only the stories this affects are written again,** once. Their wording changes. All others stay as they are.
+
+**Why not leave out every unnamed voice?** Sarvam sometimes hears one person as two. Part of the teller's own story would then vanish without anyone knowing.
+
+### What the owner does
+
+1. **After merging,** once the new code is live: runs `supabase/cleaner.sql` on the live database, then `supabase/privacy-test.sql`. This is the other way round from usual. The new code works without it, and the old code would write these stories the old way again.
+2. Reads the story that showed the problem, and two others, beside their recordings.
+
+### Rules
+
+**Stray voices**
+- The teller is never left out, however little they say.
+- The teller's words before and after a stray voice are told as one piece.
+- If someone names the voice, or removes the name, that part is written again.
+
+**Fillers**
+- Removed when they add nothing: "what do you call it", "what is it called", "how do I say it", "you know", "I mean", "um", and the same in the languages people speak, such as "kya kehte hain" and "matlab", once translated.
+- Kept when they mean something: "What do you call it in Tamil?" is a real question, and "You know my brother" is not a filler.
+- Our own code cuts them from the translation before Sarvam writes the story. So they are gone however the story is written, also when every reply is refused.
+
+**Never invent** still holds. Cutting is allowed. Adding is not.
+
+### How it is built
+
+No new dependency, table or screen.
+
+- `lib/chapters.ts`: `strays` finds the voices to leave out, and `withoutFillers` cuts the fillers, with tests. `reading` hides stray voices, also in stories written before this.
+- `lib/pipeline.ts`: a stray voice no longer splits the teller's words, and its words may not be used in the story.
+- `supabase/cleaner.sql`: marks the affected stories to be written again. No function changes, so the privacy test stays as it is.
+- The instructions to Sarvam did not need to change.
+
+**The test with Sarvam comes first.** Made-up recordings with computer voices, a TV sound and a second voice behind them. No real family recording is used. Each is transcribed with and without the family's names. If names appear from noise, the finding and the smallest fix are written here before building on.
+
+### Acceptance criteria
+
+- [ ] B1. A recording with one stray word behind it gives a scrapbook and a book without it. Listen still has it
+- [ ] B2. The teller's words around it read as one story
+- [ ] B3. Naming that voice in Correct brings its words back. A voice with 10 words or more shows as today
+- [ ] B4. The fillers above are gone from the story, also when every Sarvam reply is refused
+- [ ] B5. "What do you call it in Tamil?" and every "I think" or "maybe" stay
+- [ ] B6. On 10 made-up recordings with the real Sarvam, no filler and no stray voice reaches the story, and nothing that happened is lost. The result is written here
+- [ ] B7. The test with and without names is done, and its result is written here
+- [ ] B8. Only affected stories are written again, once
+- [ ] B9. The privacy test passes, on a throwaway database and on the live one
+- [ ] B10. The owner accepts the story that showed the problem
+
+### Checked so far
+
+On 29 Dec 2026, with made-up recordings by computer voices and the real Sarvam. No real recording was used.
+
+- **B1 to B4** pass in `scripts/journeys/book.mjs`, with pretend services. B5 and the 10-word limit are in `lib/chapters.test.ts`.
+- **B6:** all 10 were told as stories. No filler and no stray line was left, nothing that happened was lost, and every "I think" and "maybe" stayed. Four of the ten show the limits below.
+- **B7:** in 10 recordings, no name appeared that was not spoken, with or without the family's names. The stray word was heard either way. Sending the names spelled it better once, so they are still sent.
+- **B8:** on a throwaway database only the story with a stray voice and the one with a filler were marked. A clean one, a real question and a long second voice were not.
+- **B9:** 126 lines, all PASS on a throwaway database. The live one waits.
+
+**Two limits seen in the test**
+- With a TV behind the voice, Sarvam heard one teller as two people. Part of their own story then shows as "Another voice" until someone names it in Correct. This is why long unnamed voices are not left out.
+- Sometimes Sarvam puts a stray remark inside the teller's own words, with no second voice. Our code cannot see that.
+
+### Risks
+
+- **A long background voice still shows,** such as a TV that is heard clearly. Our code cannot tell it from a relative joining in.
+- **A misheard word stays misheard.** If the story has a word nobody said, "Correct" fixes it. This spec does not make Sarvam hear better.
+- **Rewriting may change a line someone liked.** That is why only affected stories are touched.
+
+### Left out
+
+A "not part of the story" choice for long background voices, worth adding if they turn out to be common. Cleaning the sound itself. A warning about noise while recording. Removing anything from Listen.

@@ -60,12 +60,32 @@ export function retold(paragraphs: unknown, spoken: string, story: string[]): st
   return text;
 }
 
+// Said while looking for a word. Only when nothing else hangs on it: "What do you call it in Tamil?" is a question, and "you know my brother" is not one of these.
+const FILLER = /(^|[,.!?;…]\s+)(?:what (?:do|did) (?:you|they|we) (?:call|say) (?:it|that|this|them)|what(?:['’]s| is| was) (?:it|that|this) called|how (?:do|should|can) (?:i|we|you) (?:say|put) (?:it|this|that)|how to say(?: it| this)?|you know|i mean|u[mh]+|h+m+)\s*([,.!?;…]+|$)\s*/i;
+
+/** The same words without the fillers. The teller's doubts stay: "I think" and "maybe" are not fillers. */
+export function withoutFillers(text: string): string {
+  const cut = text.replace(FILLER, (_, before: string, after: string) => (/^[,;]/.test(before) ? (/^[.!]/.test(after) ? `${after} ` : " ") : before));
+  if (cut === text) return text;
+  const at = text.search(FILLER), starts = !/[,;]/.test(text[at]); // what follows now begins the sentence
+  const whole = starts ? cut.slice(0, at) + cut.slice(at).replace(/\p{L}/u, (l) => l.toUpperCase()) : cut;
+  return withoutFillers(whole.trim());
+}
+
+/** Voices nobody named that hardly spoke, such as one word from the next room. Not every unnamed voice: Sarvam sometimes hears the teller as two people. */
+export function strays(segments: { voice?: string; personId?: string | null; textEn: string }[]): boolean[] {
+  const words = (voice?: string) => segments.filter((s) => s.voice === voice).reduce((n, s) => n + s.textEn.trim().split(/\s+/).length, 0);
+  return segments.map((s) => !!s.voice && !s.personId && words(s.voice) < 10);
+}
+
 /** What a recording reads like: its story where that is written, and the translated words where it is not yet. */
 export function reading(segments: Segment[], lines: { n: number; upto: number; text: string }[]): Paragraph[] {
+  const stray = strays(segments);
   return segments.flatMap(({ textEn, by }, n) => {
     const line = lines.find((l) => l.n <= n && n <= l.upto);
-    if (!line) return { text: textEn, by };
-    return line.n < n ? [] : line.text.split(/\n\s*\n/).map((text, i) => ({ text, by: i ? undefined : by }));
+    if (!line) return stray[n] ? [] : { text: withoutFillers(textEn) || textEn, by };
+    const first = segments.findIndex((_, i) => i >= line.n && i <= line.upto && !stray[i]); // a line may begin with a stray voice
+    return line.n < n || first < 0 ? [] : line.text.split(/\n\s*\n/).map((text, i) => ({ text, by: i ? undefined : segments[first].by }));
   });
 }
 

@@ -1,13 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getFamily } from "@/lib/family";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { getFamily, myFamily } from "@/lib/family";
 import { asSearch, embed, translate } from "@/lib/sarvam";
 import { best, names, toPassage, wordsOf, type Passage, type Row } from "@/lib/search";
 import { LANGUAGES, questions } from "@/lib/questions";
 import { linksFor, RELATIONS, type Relation } from "@/lib/relations";
 import { REFUSED, refusal, SIGN_IN, text, WENT_WRONG } from "@/lib/refusal";
-import { getUser, signInWorks, supabase } from "@/lib/supabase";
+import { getUser, isGuest, signInWorks, supabase } from "@/lib/supabase";
+import { sample } from "@/lib/tryout";
 
 export type Result = { error?: string; go?: string };
 
@@ -35,10 +38,75 @@ export async function checkCode(email: string, code: string): Promise<Result> {
   return WENT_WRONG;
 }
 
+/** An account without an email. Counted first, because Supabase only limits them by the hour. */
+async function letIn(db: Awaited<ReturnType<typeof supabase>>): Promise<Result> {
+  const place = await db.rpc("let_guest_in");
+  if (place.error) return refusal(place.error);
+  const { error } = await db.auth.signInAnonymously();
+  if (!error) return {};
+  console.error("guest:", error.code, error.message);
+  return { error: "Trying it out is not available right now. You can still look around the sample family." };
+}
+
+/** A family of their own for a day, with the sample in it. */
+export async function tryOut(): Promise<Result> {
+  if (!signInWorks) return { error: "Trying it out is not available right now." };
+  const guest = await isGuest();
+  if (!guest && (await getUser())) return { go: "/start" };
+  const db = await supabase(), begin = () => db.rpc("start_trial", { sample });
+  let made = guest ? await begin() : undefined;
+  if (!made || made.error?.message === "not_allowed") { // new, or back after their account was cleared away
+    if (guest) await db.auth.signOut({ scope: "local" });
+    const inside = await letIn(db);
+    if (inside.error) return inside;
+    made = await begin();
+  }
+  const { data, error } = made;
+  if (error) return refusal(error);
+  after(() => clearTrials(db));
+  revalidatePath("/", "layout");
+  return { go: `/f/${data}` };
+}
+
+/** Someone with an invite to a try-out family. */
+export async function joinAsGuest(): Promise<Result> {
+  if (!signInWorks || (await getUser())) return SIGN_IN;
+  const inside = await letIn(await supabase());
+  if (!inside.error) revalidatePath("/", "layout");
+  return inside;
+}
+
+/** Deletes the try-outs whose day is over. What does not go now goes with the next guest. */
+async function clearTrials(db: Awaited<ReturnType<typeof supabase>>) {
+  for (let round = 0; round < 5; round++) {
+    const { data, error } = await db.rpc("clear_trials");
+    if (error) return console.error("clearing try-outs:", error.message);
+    if (!data.length) return;
+    if (!(await removeAudio(db, data))) return;
+  }
+}
+
+async function removeAudio(db: Awaited<ReturnType<typeof supabase>>, left: { bucket: string; name: string }[]): Promise<boolean> {
+  for (const bucket of ["stories", "notes"]) {
+    const names = left.filter((f) => f.bucket === bucket).map((f) => f.name);
+    const { error } = names.length ? await db.storage.from(bucket).remove(names) : { error: null };
+    if (error) { console.error("deleting a family:", error.message); return false; }
+  }
+  return true;
+}
+
 export async function signOut(): Promise<void> {
+  if (await isGuest()) {
+    const db = await supabase(), mine = await myFamily();
+    const { data } = mine ? await db.from("families").select("name").eq("id", mine).maybeSingle() : { data: null };
+    if (data) await deleteFamily(mine!, data.name); // refused for someone invited, who only leaves. Whatever is left goes when the day is over
+    const { error } = await db.rpc("forget_guest");
+    if (error) console.error("guest leaving:", error.message);
+  }
   // This device only; their phone stays signed in.
   if (signInWorks) await (await supabase()).auth.signOut({ scope: "local" });
   revalidatePath("/", "layout"); // nothing loaded earlier may open again
+  redirect("/");
 }
 
 export async function createFamily(name: string, language: string, me: string): Promise<Result> {
@@ -126,11 +194,7 @@ export async function deleteFamily(familyId: string, typed: string): Promise<Res
     if (error) return refusal(error);
     const left = data as { bucket: string; name: string }[];
     if (!left.length) { revalidatePath("/", "layout"); return { go: "/start" }; }
-    for (const bucket of ["stories", "notes"]) {
-      const names = left.filter((f) => f.bucket === bucket).map((f) => f.name);
-      const { error: kept } = names.length ? await db.storage.from(bucket).remove(names) : { error: null };
-      if (kept) { console.error("deleting a family:", kept.message); return { error: NOT_ALL_GONE }; }
-    }
+    if (!(await removeAudio(db, left))) return { error: NOT_ALL_GONE };
   }
   return { error: NOT_ALL_GONE };
 }

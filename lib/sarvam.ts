@@ -7,6 +7,9 @@ export type Found = { title: string; dateText: string; place: string; paragraph:
 /** Netlify ends a request after 30 seconds, and the website's steps are tried again anyway. A script can wait out a busy Sarvam. */
 export const pace = { patient: false };
 
+/** Too many calls this minute, for the whole account. Nothing is wrong with what was sent. */
+export class Busy extends Error {}
+
 const api = async (path: string, body?: unknown) => {
   for (let attempt = 1; ; attempt++) {
     const r = await fetch(`https://api.sarvam.ai${path}`, {
@@ -17,7 +20,7 @@ const api = async (path: string, body?: unknown) => {
     });
     if (r.ok) return r.json();
     const reason = `Sarvam ${path} replied ${r.status}: ${(await r.text()).slice(0, 300)}`;
-    if (!pace.patient || attempt === 3 || (r.status !== 429 && r.status < 500)) throw new Error(reason);
+    if (!pace.patient || attempt === 3 || (r.status !== 429 && r.status < 500)) throw r.status === 429 ? new Busy(reason) : new Error(reason);
     await new Promise((done) => setTimeout(done, attempt * 15_000)); // batch calls are limited per minute
   }
 };

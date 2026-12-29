@@ -66,7 +66,7 @@ Everything not listed keeps its look.
 | All four tabs | The tapped tab lights up at once, and the page's plain outline shows until its content arrives |
 | Record | "Who is speaking?" grows from 17px to about 28px. The line under the button says **"Tap to Record"** whenever nothing is being recorded. While recording it shows the time, as now |
 | Record, tapped too early | "First choose who is speaking" or "First confirm that everyone has agreed", and the page moves to that part |
-| Record, 1000px and wider | Two columns: question, people and agreement on the left, the record button on the right, always in view above the menu |
+| Record, 1000px and wider | Two columns: question, people and agreement on the left, the record button on the right, always in view above the menu. The page uses up to 1440px, and the button is 176px wide in the middle of its side. *(Widened 29 Dec 2026: the owner found the right side too empty.)* |
 | Record, narrower | One column, as now. Once the speaker and the agreement are both given, the page scrolls the button into view, clear of the menu |
 | Sample: "The First Salary", "College Days", Nana, Nani | The two unfinished stories are gone. Nana's and Nani's pages say "No stories from Nana yet", with a button to record, as for anyone without a story |
 | Join | The family tree, to look at. Below it "Which one are you?", as now, and a new last choice: **"I am not here yet"**. The line "Ask Papa to add you to the tree" goes. The button says "Ask to join as Rohan". Above it: "Your family will see your email address, so they know it is you" |

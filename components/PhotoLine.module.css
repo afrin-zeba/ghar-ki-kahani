@@ -1,5 +1,5 @@
-.page { position: relative; height: 100dvh; overflow: hidden; background: radial-gradient(90% 80% at 45% 35%, #3b271d, #150d0a 85%); }
-.page[data-list] { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: 130px; }
+.page { position: relative; height: var(--screen); overflow: hidden; background: radial-gradient(90% 80% at 45% 35%, #3b271d, #150d0a 85%); }
+.page[data-list] { height: auto; min-height: var(--screen); overflow: visible; padding-bottom: 130px; }
 .stage { position: absolute; inset: 0; touch-action: pan-y; user-select: none; cursor: grab; animation: reveal 1.4s ease both; }
 .stage canvas { display: block; }
 @keyframes reveal { from { opacity: 0; } }
@@ -7,6 +7,7 @@
 .head { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(18px, 3vw, 40px); pointer-events: none; transition: opacity 0.4s; }
 .head > * { pointer-events: auto; }
 .head h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); }
+@media (min-width: 761px) { .head { padding-right: 128px; } }
 .page[data-list] .head { position: static; }
 
 .captions { position: absolute; z-index: 2; inset: auto 0 clamp(108px, 15dvh, 150px); display: grid; margin: 0; padding: 0; list-style: none; pointer-events: none; transition: opacity 0.4s; }
@@ -20,7 +21,7 @@
 .pager { position: absolute; z-index: 2; right: clamp(14px, 3vw, 40px); bottom: 26px; display: flex; align-items: center; gap: 4px; color: var(--muted); transition: opacity 0.4s; font-variant-numeric: tabular-nums; }
 .pager i { display: inline-block; width: 30px; height: 1px; margin: 0 8px 5px; background: currentColor; }
 .pager button { width: 44px; height: 44px; color: var(--cream); background: none; border: 0; font-size: 1.25rem; }
-@media (max-width: 760px) { .head { flex-wrap: wrap; gap: 8px 16px; padding-block: 12px; } .pager { inset: auto 0 84px; justify-content: center; } .captions { bottom: 142px; } }
+@media (max-width: 760px) { .head { flex-wrap: wrap; gap: 8px 16px; padding-block: 12px; } .head h1 { padding-right: 76px; } .pager { inset: auto 0 84px; justify-content: center; } .captions { bottom: 142px; } }
 
 .leaving .head, .leaving .captions, .leaving .pager { opacity: 0; }
 .leaving .stage { animation: depart 0.5s 0.42s ease-in forwards; }

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { addPerson, createFamily, inviteLink, removePerson } from "@/app/actions";
+import { addPerson, createFamily, inviteLink, removeMember, removePerson } from "@/app/actions";
 import type { Family } from "@/lib/types";
 import { Language } from "./Language";
 import { Related, relatedIn } from "./Related";
 import { SignIn } from "./SignIn";
 import { Split } from "./Split";
 import styles from "./Start.module.css";
+import { TryOut } from "./TryOut";
 import { useSend } from "./useSend";
 
 export type Step = "email" | "family" | "people" | "invite";
@@ -23,7 +24,7 @@ export function Start({ step, family }: { step: Step; family?: Family }) {
         <Link href={back}>← Back</Link>
         <span className="muted">Step {NUMBER[step]} of 4</span>
       </div>
-      {step === "email" && <SignIn title="Let’s begin with you" />}
+      {step === "email" && <><SignIn title="Let’s begin with you" /><TryOut /></>}
       {step === "family" && <NameFamily />}
       {step === "people" && <AddPeople family={family!} />}
       {step === "invite" && <Invite family={family!} />}
@@ -53,6 +54,14 @@ function NameFamily() {
 
 function AddPeople({ family }: { family: Family }) {
   const { busy, error, send } = useSend();
+  const leads = family.joined![0] === family.meId;
+  const remove = ({ id, familyName }: Family["people"][number], joined: boolean) => {
+    if (joined && !confirm(`Remove ${familyName}? They can no longer open anything here, and every invite link stops working. If they told a story or wrote in the chat, they stay in the tree.`)) return;
+    send(async () => {
+      const out = joined ? await removeMember(family.id, id) : {};
+      return { error: out.error ?? (await removePerson(family.id, id)).error };
+    });
+  };
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -78,12 +87,14 @@ function AddPeople({ family }: { family: Family }) {
         {error && <p role="alert" className={styles.problem}>{error}</p>}
       </form>
       <ul className={styles.people} aria-live="polite">
-        {family.people.map((p) => (
-          <li key={p.id}>
+        {family.people.map((p) => {
+          const joined = family.joined!.includes(p.id);
+          return <li key={p.id}>
             <span>{p.familyName}</span><span className="muted">{p.id === family.meId ? "You" : p.name === p.familyName ? "" : p.name}</span>
-            {!family.joined?.includes(p.id) && <button type="button" disabled={busy} aria-label={`Remove ${p.familyName}`} onClick={() => send(async () => ({ error: (await removePerson(family.id, p.id)).error }))}>Remove</button>}
-          </li>
-        ))}
+            {p.id !== family.meId && (joined && !leads ? <span className="muted">Joined</span>
+              : <button type="button" disabled={busy} aria-label={`Remove ${p.familyName}`} onClick={() => remove(p, joined)}>Remove</button>)}
+          </li>;
+        })}
       </ul>
       <Link className="btn" href={`/start?f=${family.id}&step=invite`}>Continue</Link>
     </>

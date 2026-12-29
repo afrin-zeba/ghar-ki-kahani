@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type * as Three from "three";
 import { calm, plasterTexture, runStage, woodTexture, type THREE } from "@/lib/stage";
 import type { Family, Question, Story } from "@/lib/types";
 import { Overlay } from "./Overlay";
+import { StoryLink } from "./StoryLink";
 import styles from "./RecordPlayer.module.css";
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -339,7 +339,7 @@ export function RecordPlayer({ start, auto, onClose, readHref, ...now }: Props) 
           <div className={styles.controls}>
             <button type="button" className="btn" aria-disabled={landing} onClick={() => press.current()}>{!placed ? "Put the record on" : landing ? "Lowering the needle" : playing ? "Pause" : "Play"}</button>
             {story.language !== "English" && <button type="button" className="btn quiet" aria-pressed={english} onClick={() => setEnglish(!english)}>{english ? "Hide English" : "Show English"}</button>}
-            <Link className="btn quiet" href={readHref} scroll={false} replace>Open the scrapbook</Link>
+            <StoryLink className="btn quiet" href={readHref} replace>Open the scrapbook</StoryLink>
           </div>
           <div className={styles.bar} aria-hidden="true"><i style={{ scale: `${story.durationSeconds ? Math.min(1, time / story.durationSeconds) : 0} 1` }} /></div>
           {flat && <p className="muted">The record player cannot be shown on this device. The recording still plays.</p>}
