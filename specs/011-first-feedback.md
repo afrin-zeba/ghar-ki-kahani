@@ -2,7 +2,7 @@
 
 **Purpose:** Makes tabs open without a wait, the record button easy to find, the sample family free of unfinished stories, children tied to both parents, and joining by link open to anyone the family approves, in the tree already or not.
 
-**Status: approved and built 29 Dec 2026.** Pieces A and B were built together, so `supabase/approve.sql` must run on the live database before merging. Waiting for that, for the owner to look at the screens, and for a try on the live site.
+**Status: approved and built 29 Dec 2026.** Pieces A and B were built together. The owner ran `supabase/approve.sql` and the privacy test on the live database the same day, all PASS. Waiting to be merged, for the owner to look at the screens, and for a try on the live site.
 
 ## What people said, and what was found
 
@@ -210,10 +210,10 @@ Boxes stay empty until they work on the real services. On 29 Dec 2026, on a comp
 
 - **A3 to A18 pass** in Chrome (`scripts/journeys/feedback.mjs`, `families.mjs`, `language.mjs`). For A3 an edited name was tried here; the other journeys cover stories, questions and language. All the older journeys still pass.
 - **A1 and A2:** with every answer from the server delayed by 0.7 seconds, six tab switches each showed the lit tab and the content within 15 ms. Before this, each would have waited the full delay.
-- **A19:** the privacy test has 126 lines, all PASS on a throwaway database.
+- **A19:** the privacy test has 126 lines, all PASS on a throwaway database and, as the owner reported, on the live one.
 - **A20:** the changed screens fit at 375px and 1280px. By keyboard, only the jump to a missing answer on the Record page was tried.
 
-**Not checked:** the live site and database, a real family's tab times (step 4 of Speed), whether Netlify applies the cache rule, real phones, and Netlify's credit use.
+**Not checked:** the live site, a real family's tab times (step 4 of Speed), whether Netlify applies the cache rule, real phones, and Netlify's credit use.
 
 ## Left out
 

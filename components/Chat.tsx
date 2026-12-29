@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { deleteMessage, sendMessage, startNote, swapQuestion } from "@/app/actions";
+import { useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { deleteMessage, startNote, swapQuestion } from "@/app/actions";
 import { canJoin } from "@/lib/people";
 import { calm } from "@/lib/stage";
 import type { Family, Message } from "@/lib/types";
@@ -53,16 +53,17 @@ function When({ at }: { at: string }) {
   return <time dateTime={at}>{shown}</time>;
 }
 
-/** Asks for news while the page is in view: every 5 seconds, then less and less often, down to once a minute when nothing happens for 10 minutes. Every ask costs hosting credits. */
+/** Asks for news while the page is in view: every 2 seconds for a minute after someone writes, else every 5 seconds, then less and less often, down to once a minute when nothing happens for 10 minutes. Every ask costs hosting credits. */
 function useNews(familyId: string, news: News | undefined) {
   const router = useRouter();
+  const talked = useRef(0); // when someone last wrote
   const seen = useRef({ version: "", at: 0 });
   useEffect(() => { seen.current = { version: news?.version ?? "", at: Date.now() }; }, [news]);
   const real = !!news;
   useEffect(() => {
     if (!real) return;
     let busy = false, over = false, lively = Date.now(), timer: ReturnType<typeof setTimeout>;
-    const pause = () => Math.min(60_000, Math.max(5000, (Date.now() - lively) / 10));
+    const pause = () => (Date.now() - talked.current < 60_000 ? 2000 : Math.min(60_000, Math.max(5000, (Date.now() - lively) / 10)));
     const ask = async () => {
       clearTimeout(timer);
       if (over || busy || document.hidden) return; // coming back to the page asks again
@@ -72,7 +73,7 @@ function useNews(familyId: string, news: News | undefined) {
         else {
           const r = await fetch(`/f/${familyId}/news`);
           if (r.status === 401) over = true;
-          if (r.ok && (await r.text()) !== seen.current.version) { lively = Date.now(); router.refresh(); }
+          if (r.ok && (await r.text()) !== seen.current.version) { lively = talked.current = Date.now(); router.refresh(); }
         }
       } catch {} // no connection: ask again
       busy = false;
@@ -92,6 +93,7 @@ function useNews(familyId: string, news: News | undefined) {
       document.removeEventListener("visibilitychange", back);
     };
   }, [real, familyId, router]);
+  return talked;
 }
 
 /** Follows the newest message, unless someone is reading older ones: then what they read stays where it is. */
@@ -127,12 +129,13 @@ export function Chat({ family, news }: { family: Family; news?: News }) {
   const [drafts, setDrafts] = useState<Draft[]>([]); // on the sample these are all there is
   const messages = useMemo<Draft[]>(() => [...family.messages, ...drafts.filter((d) => !family.messages.some((m) => m.id === d.id))], [family.messages, drafts]);
   const { asked, unasked, swap } = useWeek(family);
-  const { busy, error, send: save } = useSend();
+  const { error, send: save } = useSend();
   const erase = useSend();
   const picker = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const { talk, end, follow } = useScroll(messages);
-  useNews(family.id, news);
+  const talked = useNews(family.id, news);
+  const [current, showNow] = useOptimistic(asked[0]);
   // Once a message is saved the page shows the saved one. Forgetting the draft lets it be deleted for good.
   useEffect(() => { setDrafts((all) => (all.some((d) => family.messages.some((m) => m.id === d.id)) ? all.filter((d) => !family.messages.some((m) => m.id === d.id)) : all)); }, [family.messages]);
 
@@ -141,9 +144,20 @@ export function Chat({ family, news }: { family: Family; news?: News }) {
   const mic = useMic(NOTE, (sound, seconds) => setNote({ sound, seconds, url: URL.createObjectURL(sound) }));
   const doneNote = () => { setNote(undefined); requestAnimationFrame(() => micButton.current?.focus()); };
 
-  const deliver = async (d: Draft) => {
-    const mark = (change: Partial<Draft>) => setDrafts((all) => all.map((x) => (x.id === d.id ? { ...x, ...change } : x)));
-    mark({ state: "sending", error: undefined });
+  const line = useRef(Promise.resolve()), unsent = useRef(0);
+  const mark = (d: Draft, change: Partial<Draft>) => setDrafts((all) => all.map((x) => (x.id === d.id ? { ...x, ...change } : x)));
+  /** One after another, so they are saved in the order they were written. */
+  const deliver = (d: Draft) => {
+    talked.current = Date.now();
+    mark(d, { state: "sending", error: undefined });
+    if (d.sound) return void carry(d); // a long upload holds nobody up
+    unsent.current++;
+    line.current = line.current.then(() => carry(d)).then((saved) => {
+      // Never after a failure: without a connection a refresh leaves the page, and the words are lost.
+      if (!--unsent.current && saved) router.refresh();
+    });
+  };
+  const carry = async (d: Draft) => {
     let problem: string | undefined;
     try {
       if (d.sound) {
@@ -151,9 +165,13 @@ export function Chat({ family, news }: { family: Family; news?: News }) {
         problem = made.error;
         if (made.url) await upload(made.url, d.sound, () => {}, () => {});
         if (!problem) router.refresh();
-      } else problem = (await sendMessage(family.id, d.id, d.text!)).error;
+      } else {
+        const r = await fetch(`/f/${family.id}/say`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: d.id, words: d.text }) });
+        problem = (await r.json()).error;
+      }
     } catch { problem = "Check your connection and try again."; }
-    if (problem) mark({ state: "failed", error: problem });
+    mark(d, problem ? { state: "failed", error: problem } : { state: undefined });
+    return !problem;
   };
   const add = (d: Partial<Draft>) => {
     const draft: Draft = { id: crypto.randomUUID(), fromId: family.meId!, ...(news ? { at: new Date().toISOString() } : { time: "Now" }), ...d };
@@ -173,7 +191,10 @@ export function Chat({ family, news }: { family: Family; news?: News }) {
 
   const remove = (m: Message) => {
     if (!confirm(m.text ? "Delete this message for everyone? This cannot be undone." : "Delete this voice note for everyone? This cannot be undone.")) return;
-    erase.send(() => deleteMessage(family.id, m.id, !m.text), () => talk.current!.focus({ preventScroll: true }));
+    erase.send(() => deleteMessage(family.id, m.id, !m.text), () => {
+      setDrafts((all) => all.filter((d) => d.id !== m.id)); // it may have been saved only just now
+      talk.current!.focus({ preventScroll: true });
+    });
   };
 
   const [opened] = useState(family.messages.at(-1)?.id);
@@ -184,7 +205,7 @@ export function Chat({ family, news }: { family: Family; news?: News }) {
   const choose = (id: string) => {
     picker.current!.close();
     follow();
-    if (family.joined) return save(() => swapQuestion(family.id, id));
+    if (family.joined) return save(() => { showNow(unasked.find((q) => q.id === id)!); return swapQuestion(family.id, id); });
     swap(id);
     add({ notice: true, text: `You changed this week’s question to “${unasked.find((q) => q.id === id)!.title}”` });
   };
@@ -196,15 +217,15 @@ export function Chat({ family, news }: { family: Family; news?: News }) {
         <h1>{family.people.length ? `The ${family.name} family` : "Family chat"}</h1>
         {family.people.length > 0 && <p className="muted">{family.people.filter(canJoin).length} people</p>}
         </div>
-      {family.meId && asked[0] && (
+      {family.meId && current && (
         <section className={styles.week} aria-label="This week’s question">
           <div aria-live="polite">
-            <h2>{asked[0].title}</h2>
-            {family.joined ? <Asked question={asked[0]} /> : <p>{asked[0].textEn}</p>}
+            <h2>{current.title}</h2>
+            {family.joined ? <Asked question={current} /> : <p>{current.textEn}</p>}
           </div>
           <div className={styles.ways}>
-            <Link className="btn" href={`/f/${family.id}/record?q=${asked[0].id}`}>Answer</Link>
-            <button type="button" className="btn quiet" onClick={() => picker.current!.showModal()}>{busy ? "Changing…" : "Change question"}</button>
+            <Link className="btn" href={`/f/${family.id}/record?q=${current.id}`}>Answer</Link>
+            <button type="button" className="btn quiet" onClick={() => picker.current!.showModal()}>Change question</button>
           </div>
         </section>
       )}
