@@ -2,9 +2,9 @@
 .scene { position: sticky; top: 0; display: grid; place-items: center; height: 100dvh; padding: 0 0 0 clamp(20px, 4vw, 64px); background: radial-gradient(60% 55% at 55% 48%, #4a3022, transparent); }
 .scene img { width: 100%; max-width: 780px; height: auto; border: clamp(6px, 1vw, 12px) solid #e9dcc3; box-shadow: 0 50px 80px -30px #000, 0 8px 18px rgb(0 0 0 / 0.45); rotate: -2deg; animation: arrive 1.2s var(--ease) both; }
 @keyframes arrive { from { opacity: 0; translate: 0 34px; rotate: -5deg; } }
-.side { display: grid; align-content: center; gap: 24px; width: 100%; max-width: 540px; padding: 48px clamp(20px, 5vw, 64px); }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 24px; width: 100%; max-width: 540px; padding: 48px clamp(20px, 5vw, 64px); }
 .side h1 { font-size: clamp(2.9rem, 5vw, 4.2rem); line-height: 1; }
-.side form { display: grid; gap: 20px; }
+.side form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 @media (max-width: 760px) {
   .page { grid-template-columns: 1fr; align-content: start; }
   .scene { position: static; height: auto; padding: 30px 20px 14px; }

@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, type FormEvent } from "react";
-import { editPerson, removePerson } from "@/app/actions";
+import { addParent, editPerson, removePerson } from "@/app/actions";
 import type { Person } from "@/lib/types";
 import styles from "./EditPerson.module.css";
 import { useSend } from "./useSend";
 
-export function EditPerson({ familyId, person, joined }: { familyId: string; person: Person; joined: boolean }) {
+export function EditPerson({ familyId, person, joined, parents }: { familyId: string; person: Person; joined: boolean; parents: Person[] }) {
   const box = useRef<HTMLDetailsElement>(null);
   const { busy, error, send } = useSend();
   const save = (e: FormEvent<HTMLFormElement>) => {
@@ -27,6 +27,12 @@ export function EditPerson({ familyId, person, joined }: { familyId: string; per
           <button className="btn" disabled={busy}>{busy ? "Saving" : "Save"}</button>
           {!joined && <button type="button" className="btn quiet" disabled={busy} onClick={remove}>Remove</button>}
         </div>
+        {parents.map((p) => (
+          <div key={p.id}>
+            <span>{p.familyName} is also their parent</span>
+            <button type="button" className="btn quiet" disabled={busy} aria-label={`Add ${p.familyName} as their parent`} onClick={() => send(() => addParent(familyId, person.id, p.id))}>Add</button>
+          </div>
+        ))}
         {error && <p role="alert">{error}</p>}
       </form>
     </details>

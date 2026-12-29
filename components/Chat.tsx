@@ -81,7 +81,7 @@ function useNews(familyId: string, news: News | undefined) {
     // Someone is here: back to every 5 seconds, and at once if it had slowed down.
     const touched = () => { const slow = pause() > 5000; lively = Date.now(); if (slow) ask(); };
     const back = () => { lively = Date.now(); ask(); };
-    timer = setTimeout(ask, 5000);
+    ask(); // the page may have been loaded ahead, up to 5 minutes ago
     const signs = ["pointerdown", "pointermove", "keydown", "scroll"];
     for (const sign of signs) addEventListener(sign, touched, { passive: true });
     document.addEventListener("visibilitychange", back);

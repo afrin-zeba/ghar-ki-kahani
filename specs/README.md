@@ -14,6 +14,7 @@
 | 008 | [Year-end book](008-story-book.md) | Built 28 Dec 2026. Look approved, live database ready. Waiting for a live try |
 | 009 | [Each person's question language](009-choose-your-language.md) | Built 28 Dec 2026. Live database ready. Waiting for a live try |
 | 010 | [Told as a story](010-readable-stories.md) | First version built 28 Dec 2026, live database ready. Second version, with scenes and build-up, built the same day. Live database ready. Waiting for the owner to read real stories |
+| 011 | [Fixes from the first feedback](011-first-feedback.md) | Built 29 Dec 2026. **Run `approve.sql` on the live database before merging.** Waiting for that, for the owner to look at the screens, and for a live try |
 
 Shared context: [product.md](product.md), [architecture.md](architecture.md)
 

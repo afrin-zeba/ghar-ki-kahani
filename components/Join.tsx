@@ -1,35 +1,76 @@
 "use client";
 
-import { useState } from "react";
-import { joinFamily } from "@/app/actions";
-import type { Person } from "@/lib/types";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { askToJoin } from "@/app/actions";
+import type { Person, Relationship } from "@/lib/types";
 import { Language } from "./Language";
 import { People } from "./People";
+import { Related, relatedIn } from "./Related";
 import styles from "./Start.module.css";
+import { Tree } from "./Tree";
 import { useSend } from "./useSend";
 
-export function Join({ token, family, from, language, people }: { token: string; family: string; from: string; language: string; people: Person[] }) {
+type Props = { token: string; family: string; from: string; language: string; people: Person[]; free: string[]; ties: Relationship[]; asked?: string };
+
+/** Choose who you are, or add yourself, and ask. Then wait for a yes. */
+export function Join({ token, family, from, language, people, free, ties, asked }: Props) {
   const [who, setWho] = useState<string>();
+  const [changing, setChanging] = useState(false);
   const { busy, error, send } = useSend();
-  const person = people.find((p) => p.id === who);
+  const added = who === "new";
+  const person = people.find((p) => p.id === who && free.includes(p.id));
+  if (asked && !changing) return <Waiting family={family} asked={asked} change={() => setChanging(true)} />;
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget), get = (name: string) => String(data.get(name));
+    send(() => askToJoin(token, person?.id ?? { name: get("name"), called: get("called"), ...relatedIn(data) }, get("language")), () => setChanging(false));
+  };
   return (
-    <form onSubmit={(e) => { e.preventDefault(); const chosen = String(new FormData(e.currentTarget).get("language")); if (person) send(() => joinFamily(token, person.id, chosen)); }}>
+    <form onSubmit={submit}>
       <div>
         <p className="muted">{from} invited you</p>
         <h1>Join the {family} family</h1>
       </div>
-      {people.length > 0 && (
+      <div className={styles.tree}><Tree family={{ id: "", people, relationships: ties, stories: [] }} still /></div>
+      <fieldset>
+        <legend style={{ marginBottom: 18 }}>Which one are you?</legend>
+        <People people={people.filter((p) => free.includes(p.id))} value={who} onChange={setWho} />
+        <label className={styles.also} style={{ marginTop: 16 }}><input type="radio" name="person" checked={added} onChange={() => setWho("new")} />I am not here yet</label>
+      </fieldset>
+      {added && (
         <>
-          <fieldset>
-            <legend style={{ marginBottom: 18 }}>Which one are you?</legend>
-            <People people={people} value={who} onChange={setWho} />
-          </fieldset>
-          <Language label="Language for your weekly question" defaultValue={language} />
-          <button className="btn" disabled={!person || busy}>{busy ? "Joining" : person ? `Join as ${person.familyName}` : "Choose who you are"}</button>
+          <div className={styles.pair}>
+            <label className="field">Your name<input name="name" required pattern=".*\S.*" title="Your name" maxLength={60} autoComplete="name" /></label>
+            <label className="field">Family calls you<input name="called" maxLength={60} autoComplete="off" placeholder="Dadi" /></label>
+          </div>
+          <Related people={people} ties={ties} self />
         </>
       )}
+      <Language label="Language for your weekly question" defaultValue={language} />
+      <p className="muted">Your family will see your email address, so they know it is you.</p>
+      <button className="btn" disabled={!(person || added) || busy}>{busy ? "Asking" : person ? `Ask to join as ${person.familyName}` : added ? "Ask to join" : "Choose who you are"}</button>
       {error && <p role="alert" className={styles.problem}>{error}</p>}
-      <p className="muted">Not here? Ask {from} to add you to the tree, then open this link again.</p>
     </form>
+  );
+}
+
+function Waiting({ family, asked, change }: { family: string; asked: string; change: () => void }) {
+  const router = useRouter();
+  // Coming back from the family group looks again. Once approved, the page opens the family.
+  useEffect(() => {
+    const look = () => { if (!document.hidden) router.refresh(); };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [router]);
+  return (
+    <>
+      <p className="muted">You asked to join the {family} family as {asked}</p>
+      <h1>Waiting for a yes</h1>
+      <p role="status">Your family needs to say yes. Tell them in your family group: they can approve you at the top of the Family page.</p>
+      <button type="button" className="btn" onClick={() => router.refresh()}>Check again</button>
+      <button type="button" className="btn quiet" onClick={change}>Change my answer</button>
+    </>
   );
 }

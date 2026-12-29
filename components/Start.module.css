@@ -14,5 +14,6 @@
 .again { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .again button { min-height: 44px; padding: 0; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
 .again button:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.tree { zoom: 0.6; min-width: 0; padding-top: 30px; border-block: 1px solid var(--rule); }
 .also { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .also input { flex: none; width: 22px; height: 22px; accent-color: var(--amber); }

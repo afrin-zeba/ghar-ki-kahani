@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { addPerson, createFamily, inviteLink, removePerson } from "@/app/actions";
-import { alsoAsk, RELATIONS, type Relation } from "@/lib/relations";
 import type { Family } from "@/lib/types";
 import { Language } from "./Language";
+import { Related, relatedIn } from "./Related";
 import { SignIn } from "./SignIn";
 import { Split } from "./Split";
 import styles from "./Start.module.css";
@@ -52,22 +52,15 @@ function NameFamily() {
 }
 
 function AddPeople({ family }: { family: Family }) {
-  const [relation, setRelation] = useState<Relation>("mother");
-  const [of, setOf] = useState(family.meId ?? family.people[0].id);
-  const [also, setAlso] = useState(true);
   const { busy, error, send } = useSend();
-  const named = (id?: string) => family.people.find((p) => p.id === id);
-  // Someone may have removed the chosen person meanwhile.
-  const chosen = named(of) ?? family.people[0];
-  const other = named(alsoAsk(family.relationships, relation, chosen.id));
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget, data = new FormData(form);
-    send(() => addPerson(family.id, { name: String(data.get("name")), called: String(data.get("called")), relation, of: chosen.id, also }), () => {
-      form.reset();
-      setAlso(true);
-      form.querySelector("input")!.focus();
+    send(() => addPerson(family.id, { name: String(data.get("name")), called: String(data.get("called")), ...relatedIn(data) }), () => {
+      const typed = form.querySelectorAll<HTMLInputElement>("[name=name], [name=called]");
+      for (const field of typed) field.value = "";
+      typed[0].focus();
     });
   };
 
@@ -80,16 +73,7 @@ function AddPeople({ family }: { family: Family }) {
           <label className="field">Name<input name="name" required pattern=".*\S.*" title="Their name" maxLength={60} autoComplete="off" /></label>
           <label className="field">Family calls them<input name="called" maxLength={60} autoComplete="off" placeholder="Dadi" /></label>
         </div>
-        <div className={styles.pair}>
-          <label className="field">They are the<select value={relation} onChange={(e) => { setRelation(e.target.value as Relation); setAlso(true); }}>{RELATIONS.map((r) => <option key={r}>{r}</option>)}</select></label>
-          <label className="field">of<select value={chosen.id} onChange={(e) => { setOf(e.target.value); setAlso(true); }}>{family.people.map((p) => <option key={p.id} value={p.id}>{p.familyName}{p.id === family.meId ? " (you)" : ""}</option>)}</select></label>
-        </div>
-        {other && (
-          <label className={styles.also}>
-            <input type="checkbox" checked={also} onChange={(e) => setAlso(e.target.checked)} />
-            {relation === "child" ? `${other.familyName} is also their parent` : `They are ${other.familyName}’s husband or wife`}
-          </label>
-        )}
+        <Related people={family.people} ties={family.relationships} meId={family.meId} />
         <button className="btn quiet" disabled={busy}>{busy ? "Saving" : "Add person"}</button>
         {error && <p role="alert" className={styles.problem}>{error}</p>}
       </form>
@@ -117,8 +101,8 @@ function Invite({ family }: { family: Family }) {
   return (
     <>
       <h1>Bring everyone in</h1>
-      <p>Send this link to your family. They open it, choose who they are, and join.</p>
-      <p className="muted">Anyone who has the link can join, so share it only with family. People who join can read the whole chat, from the start.</p>
+      <p>Send this link to your family. They open it, choose who they are or add themselves, and ask to join.</p>
+      <p className="muted">Anyone who has the link can see the names in your tree and ask to join. Someone in the family must approve them. People who join can read the whole chat, from the start.</p>
       <button type="button" className="btn" disabled={busy} onClick={copy}>{busy ? "Making the link" : "Copy invite link"}</button>
       <p role="status" className={styles.copied}>{error || copied}</p>
       <Link className="btn quiet" href={`/f/${family.id}`}>Go to the first question</Link>

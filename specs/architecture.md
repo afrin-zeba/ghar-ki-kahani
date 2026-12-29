@@ -55,9 +55,10 @@ Netlify stops ordinary requests after 30 seconds, so each step is kept short, an
 
 ## Data model
 
-`supabase/setup.sql` holds the first group, `supabase/stories.sql` the stories, `supabase/questions.sql` the weekly questions, `supabase/chat.sql` the chat, `supabase/memories.sql` the timeline, search and leaving, `supabase/book.sql` the book, `supabase/own-language.sql` each person's question language, `supabase/written.sql` every recording told as a story, and `supabase/retold.sql` only has them written again:
+`supabase/setup.sql` holds the first group, `supabase/stories.sql` the stories, `supabase/questions.sql` the weekly questions, `supabase/chat.sql` the chat, `supabase/memories.sql` the timeline, search and leaving, `supabase/book.sql` the book, `supabase/own-language.sql` each person's question language, `supabase/written.sql` every recording told as a story, `supabase/retold.sql` only has them written again, and `supabase/approve.sql` asking to join:
 
 - `families` (name, language), `members` (user, family, linked person, question language once chosen), `invites` (token, expiry)
+- `join_requests`: who asked to join and waits for a yes. Not a member until then, so no other rule lets them in. Members see it only through a function
 - `people`: tree cards, separate from accounts, so babies, elders and late grandparents can exist without logging in
 - `relationships`: `parent_of` or `partner_of`
 - `questions` (family, week, question id from the fixed list, when asked, whether it is that week's current one), one current per family and week. The text lives in the code.
@@ -67,7 +68,7 @@ Netlify stops ordinary requests after 30 seconds, so each step is kept short, an
 - `events` (title, date as spoken, place, segment), `usage` (seconds sent to Sarvam per family per day)
 - `chapters` (one for each recording: whether its story is written, and whether it is left out of the book) and `chapter_lines` (each written part, and the spoken paragraphs it covers)
 
-**Access:** every table carries `family_id`, and row-level security lets members read only their own family. Foreign keys include `family_id`, so rows cannot point across families. The same rules cover writes and the audio folder, so the website never holds the all-powerful Supabase key. Creating a family and accepting an invite run as small database functions, because the person is not a member yet. Audio is private and served with signed URLs that expire.
+**Access:** every table carries `family_id`, and row-level security lets members read only their own family. Foreign keys include `family_id`, so rows cannot point across families. The same rules cover writes and the audio folder, so the website never holds the all-powerful Supabase key. Creating a family, asking to join and approving run as small database functions, because the person is not a member yet. Audio is private and served with signed URLs that expire.
 
 ## Files added later
 
@@ -93,6 +94,8 @@ scripts/backup.ts     npm run backup, run on the owner's Mac
 - Next.js reuses an identical read within one page load. Writing and then reading the same thing back returns the old answer, so `open_week` returns what it saved.
 - `router.refresh()` can restart something that is playing. `RecordPlayer` and `Scrapbook` keep what they opened with.
 - `family.joined` is missing on the sample family. That is how the code tells sample from real.
+- The menu loads the other tabs once, when the app opens, and Next.js keeps them for 5 minutes. Every action that writes must call `revalidatePath("/", "layout")`, or a tab shows what was true before. This works only in a production build.
+- A tab in the background shows the loading outline until someone looks at it. In a hidden test Chrome that looks like a stuck page.
 - Days are counted in India time: `today()` in SQL.
 - Supabase sends 8-digit codes. The app accepts 6 to 10.
 - Send `cache-control: max-age=0` with uploads, or a deleted voice note can still play from a cache.

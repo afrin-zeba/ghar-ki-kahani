@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { retryStory } from "@/app/actions";
 import type { Family, Story } from "@/lib/types";
 import { Disc } from "./Disc";
@@ -11,12 +10,11 @@ import { useSend } from "./useSend";
 
 /** One told story, with the two ways in. Used on question and person pages. */
 export function StoryRow({ family, story, onPersonPage }: { family: Family; story: Story; onPersonPage?: boolean }) {
-  const [retrying, setRetrying] = useState(false); // the sample only pretends
   const { busy, error, send } = useSend();
   const teller = family.people.find((p) => p.id === story.speakerId)!;
   const question = family.questions.find((q) => q.id === story.questionId)!;
   const href = `/f/${family.id}/q/${story.questionId}`;
-  const status = retrying ? "processing" : story.status;
+  const { status } = story;
 
   return (
     <li className={styles.row}>
@@ -44,7 +42,7 @@ export function StoryRow({ family, story, onPersonPage }: { family: Family; stor
           <Link className="btn" scroll={false} href={`${href}?play=${story.id}`}>Listen{story.language !== "English" && ` in ${story.language}`}</Link>
         </div>
       )}
-      {status === "failed" && <div className={styles.ways}><button type="button" className="btn quiet" disabled={busy} onClick={() => (family.joined ? send(() => retryStory(story.id)) : setRetrying(true))}>Try again</button></div>}
+      {status === "failed" && <div className={styles.ways}><button type="button" className="btn quiet" disabled={busy} onClick={() => send(() => retryStory(story.id))}>Try again</button></div>}
       {family.joined && <EditStory family={family} story={story} />}
     </li>
   );

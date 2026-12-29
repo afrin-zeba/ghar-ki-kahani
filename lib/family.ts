@@ -12,7 +12,7 @@ import type { Chapter, Family, Message, Moment, Person, Question, Story } from "
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const COLOURS = families.saxena.people.map((p) => p.label);
 
-type Row = { id: string; name: string; family_name: string; birth_year: number | null; death_year: number | null };
+type Row = { id: string; name: string; family_name: string; birth_year?: number | null; death_year?: number | null };
 export const toPerson = (r: Row): Person => ({
   id: r.id,
   name: r.name,
@@ -96,7 +96,7 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
   if (!user) redirect("/start");
   const db = await supabase();
   // The database itself returns nothing for a family this person is not in.
-  const [family, people, ties, members, told, rows, chapters] = await Promise.all([
+  const [family, people, ties, members, told, rows, chapters, asking] = await Promise.all([
     db.from("families").select("name, language, created_at, deleting").eq("id", id).maybeSingle(),
     db.from("people").select("id, name, family_name, birth_year, death_year").eq("family_id", id).order("created_at"),
     db.from("relationships").select("from_id, to_id, kind").eq("family_id", id),
@@ -104,8 +104,9 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
     db.from("stories").select("id, question_id, person_id, recorded_by, seconds, status, silent, waits_on, language, title, summary, created_at, searchable").eq("family_id", id).order("created_at"),
     db.from("questions").select("question_id, week, current, asked_at").eq("family_id", id),
     db.from("chapters").select("story_id, done, waits_on").eq("family_id", id),
+    db.rpc("waiting", { family: id }),
   ]);
-  const error = family.error ?? people.error ?? ties.error ?? members.error ?? told.error ?? rows.error ?? chapters.error;
+  const error = family.error ?? people.error ?? ties.error ?? members.error ?? told.error ?? rows.error ?? chapters.error ?? asking.error;
   if (error) throw new Error(error.message);
   if (!family.data) notFound();
   const me = members.data!.find((m) => m.user_id === user), meId = me?.person_id;
@@ -133,6 +134,7 @@ export const getFamily = cache(async (id: string): Promise<Family> => {
       .concat(chapters.data!.filter((c) => !c.done && c.waits_on !== today).map((c) => `book ${c.story_id}`)).join(),
     deleting: family.data.deleting,
     joined: members.data!.map((m) => m.person_id),
+    asking: asking.data,
     people: people.data!.map(toPerson),
     relationships: ties.data!.map((t) => ({ from: t.from_id, to: t.to_id, kind: t.kind })),
     stories,

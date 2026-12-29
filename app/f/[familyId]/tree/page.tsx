@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
+import { Asking } from "@/components/Asking";
 import { Manage } from "@/components/Manage";
 import { Tree } from "@/components/Tree";
 import { getFamily } from "@/lib/family";
@@ -19,6 +20,7 @@ export default async function TreePage({ params }: { params: Promise<{ familyId:
     <main className={styles.wall}>
       {family.people.length > 0 ? (
         <>
+          {!!family.asking?.length && <Asking family={family} />}
           <header className={styles.header}>
             <div>
               <h1>The {family.name} family</h1>
