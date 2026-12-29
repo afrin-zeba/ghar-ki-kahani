@@ -21,7 +21,7 @@
 .pager { position: absolute; z-index: 2; right: clamp(14px, 3vw, 40px); bottom: 26px; display: flex; align-items: center; gap: 4px; color: var(--muted); transition: opacity 0.4s; font-variant-numeric: tabular-nums; }
 .pager i { display: inline-block; width: 30px; height: 1px; margin: 0 8px 5px; background: currentColor; }
 .pager button { width: 44px; height: 44px; color: var(--cream); background: none; border: 0; font-size: 1.25rem; }
-@media (max-width: 760px) { .head { flex-wrap: wrap; gap: 8px 16px; padding-block: 12px; } .head h1 { padding-right: 76px; } .pager { inset: auto 0 84px; justify-content: center; } .captions { bottom: 142px; } }
+@media (max-width: 760px) { .head { flex-wrap: wrap; gap: 8px 16px; padding-block: 12px; } .head h1 { padding-right: 76px; } .pager { inset: auto 0 84px; justify-content: center; } .captions { bottom: 136px; } .captions a { padding-inline: 8px; } .title { font-size: 2.1rem; } }
 
 .leaving .head, .leaving .captions, .leaving .pager { opacity: 0; }
 .leaving .stage { animation: depart 0.5s 0.42s ease-in forwards; }
